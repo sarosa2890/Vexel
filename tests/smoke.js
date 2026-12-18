@@ -1,0 +1,45 @@
+;// Bundled exclusively in the opt-in test build.
+(async()=>{
+ const wait=async(test)=>{while(!test())await new Promise(r=>setTimeout(r,150))}
+ const check=(ok,name)=>{if(!ok)throw Error(name);post('pass',{name})}
+ const visit=url=>{$('url').value=url;$('bar').requestSubmit()}
+ try{
+  check(!torMode && $('network').ariaChecked==='false','startup direct')
+  check(!!document.querySelector('#bar svg') && frame!==0,'home')
+  visit('https://example.com/')
+  await wait(()=>current().title?.includes('Example Domain'))
+  check(!frame,'direct page with animation paused')
+  $('plus').click()
+  visit('http://127.0.0.1:19058/test')
+  const probe=current()
+  const sleep=ms=>new Promise(r=>setTimeout(r,ms))
+  await wait(()=>probe.title?.startsWith('doc-1 '))
+  $('network').click()
+  check(torMode && !current().url,'fresh Tor tab')
+  await sleep(900)
+  const before=probe.title
+  await sleep(1250)
+  check(probe.title===before && before.startsWith('doc-1 '),'background JS frozen')
+  $('network').click()
+  check(!torMode && current()===probe,'cancel while connecting')
+  await wait(()=>probe.title.startsWith('doc-1 ')&&probe.title!==before)
+  check(+probe.title.split(' ')[2]===+before.split(' ')[2]+1,'no requests while suspended')
+  check(+probe.title.split(' ')[1]<=+before.split(' ')[1]+2,'timer resumes in place')
+  select(1)
+  $('network').click()
+  await wait(()=>ready||offline)
+  check(ready,'Tor bootstrap')
+  visit('https://check.torproject.org/')
+  await wait(()=>current().title && !current().loading)
+  check(current().url.startsWith('https://check.torproject.org/') && current().title.includes('Congratulations'),'Tor exit confirmed')
+  $('plus').click()
+  visit('https://youtube.com/')
+  await Promise.race([wait(()=>current().title?.includes('YouTube')&&!current().loading),sleep(50000)])
+  post('youtube-result',{title:current().title,loading:current().loading})
+  $('network').click()
+  check(!torMode && current().title.includes('Example Domain'),'direct tab restored')
+  $('plus').click()
+  check(!!frame,'home animation resumed')
+  post('done',{ok:true})
+ }catch(e){post('done',{ok:false,error:e.message})}
+})()

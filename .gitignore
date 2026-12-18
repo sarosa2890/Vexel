@@ -1,0 +1,42 @@
+# Rust, local builds, installers and test profiles
+/target/
+/dist/
+*.exe
+*.pdb
+*.msi
+*.zip
+*.log
+*.crx
+/portable.flag
+
+# Local browser profiles and network state
+Data/
+WebView2/
+*.WebView2/
+/shell/
+/extensions/
+/disabled/
+/direct-*/
+/tor-session-*/
+/tor-data/
+/bridges.json
+/torrc
+/control.cookie
+/candidate
+/instance
+/profile-version
+
+# Tor Expert Bundle runtime files are included in GitHub Releases
+/bin/geoip
+/bin/geoip6
+
+# Local editor settings and credentials
+.env
+.env.*
+*.key
+*.pem
+*.pfx
+.idea/
+.vscode/
+Thumbs.db
+Desktop.ini

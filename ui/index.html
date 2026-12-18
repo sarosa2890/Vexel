@@ -1,0 +1,28 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-src 'none'"><title>Vexel</title><link rel="stylesheet" href="style.css"><script defer src="assets/lucide.min.js"></script><script defer src="app.js"></script></head><body>
+<header><img src="logo.svg" width="25"><div id="tabs"></div><button id="plus" title="Новая вкладка"><i data-lucide="plus"></i></button><div class="space"></div><button id="network" role="switch" aria-checked="false" title="Включить TorNET"><span class="switch"></span>TorNET <span id="state">Выкл</span><b id="country" hidden>—</b></button><button id="rotate" hidden title="Новая цепочка"><i data-lucide="refresh-cw"></i></button></header>
+<nav><button id="back" title="Назад"><i data-lucide="arrow-left"></i></button><button id="forward" title="Вперёд"><i data-lucide="arrow-right"></i></button><button id="reload" title="Обновить"><i data-lucide="rotate-cw"></i></button>
+<form id="bar"><i data-lucide="globe"></i><input id="url" autocomplete="off" placeholder="Поиск или адрес сайта"><button type="button" id="ai" title="Режим ИИ · ПКМ для выбора модели"><i data-lucide="sparkles"></i><span>ИИ</span></button><button type="button" id="engine"></button><button title="Перейти"><i data-lucide="arrow-right"></i></button></form>
+<button id="install" hidden>Установить</button><button id="closePopup" hidden title="Закрыть меню расширения (Esc)" aria-label="Закрыть меню расширения"><i data-lucide="x"></i></button><div id="pins"></div><button id="ext" title="Расширения"><i data-lucide="puzzle"></i></button><button id="settings" title="Настройки TorNET"><i data-lucide="sliders-horizontal"></i></button></nav>
+<main><canvas aria-hidden="true"></canvas><section><div class="brand"><svg class="mark" viewBox="0 0 64 54" aria-label="Логотип Vexel"><path d="M0 0h16l16 29L48 0h16L35 53h-6z"/><path d="M23 0h18l-9 16z"/></svg>VEXEL</div>
+<form id="search"><i data-lucide="search"></i><input id="query" autofocus autocomplete="off" placeholder="Поиск в интернете или адрес сайта"><button class="primary" title="Перейти"><i data-lucide="arrow-up-right"></i></button></form>
+<div class="quick"><button id="ask"><i data-lucide="sparkles"></i>Спросить ИИ</button><button id="bridges"><i data-lucide="waypoints"></i>Мосты Tor</button><button id="shop"><i data-lucide="blocks"></i>Магазин расширений</button></div></section>
+<div id="paused" hidden><i data-lucide="shield"></i><span>Вкладка ждёт подключения TorNET</span></div><footer><span>VEXEL &nbsp; / &nbsp; 0.5.1</span><span id="time"></span></footer></main>
+<div id="shade"></div><div id="menu"></div>
+<aside id="tor"><small>01 &nbsp; / &nbsp; NETWORK</small><h2>Настройки TorNET</h2><button class="close" title="Закрыть"><i data-lucide="x"></i></button>
+<button id="renew" disabled><i data-lucide="refresh-cw"></i>Новая цепочка</button><p>Запрос действует для новых соединений. IP может остаться прежним.</p><hr>
+<label>Использовать мосты<input id="enabled" type="checkbox"></label><p>По одному мосту на строку. Поддерживаются obfs4, webtunnel, snowflake, meek-azure и IP:порт.</p><div class="quick"><button id="obfs4">obfs4</button><button id="snowflake">Snowflake</button></div><p>Пресеты Tor Project</p><textarea id="list" spellcheck="false" placeholder="obfs4 IP:порт отпечаток cert=… iat-mode=0"></textarea><p>Список хранится локально в bridges.json без шифрования.</p>
+<button class="primary" id="save">Сохранить мосты</button></aside>
+<aside id="extensions" aria-label="Расширения">
+<div class="ext-head"><h2>Расширения</h2><button class="close" title="Закрыть"><i data-lucide="x"></i></button></div>
+<div id="items"></div>
+<div id="offer" hidden><strong id="offerName"></strong><p>Устанавливайте только доверенные расширения. Они могут получать доступ к данным сайтов.</p><button class="primary" id="accept">Установить в Vexel</button></div>
+<div class="ext-foot">
+<button id="catalog"><i data-lucide="store"></i>Интернет-магазин Chrome<i data-lucide="arrow-up-right"></i></button>
+<button id="import"><i data-lucide="plus"></i>Установить по ссылке или из файла<i data-lucide="chevron-down"></i></button>
+<div id="sources" hidden>
+<form id="fromLink"><input id="storeURL" required placeholder="Ссылка на расширение или ID" autocomplete="off"><button type="submit" title="Установить"><i data-lucide="download"></i></button></form>
+<div class="quick"><button id="folder"><i data-lucide="folder-open"></i>Папка</button><button id="crx"><i data-lucide="file-archive"></i>Файл .crx</button></div>
+<button id="lite">Установить uBlock Origin Lite</button>
+</div><div id="downloading" hidden>Загрузка и проверка…</div>
+</div></aside>
+<div id="toast" hidden></div></body></html>
