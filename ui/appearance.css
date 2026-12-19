@@ -91,3 +91,11 @@ body:has(#appearance.open) :is(#paused,#customize){display:none}
  footer{bottom:9px}
 }
 @media(prefers-reduced-motion:reduce){#still{animation:none}}
+
+#updates{padding:0;width:min(410px,100vw)}
+#updates .ext-head{padding:18px 22px}
+.updateBody{padding:24px}
+.updateBody label{font-size:14px}
+#updateStatus{overflow-wrap:anywhere}
+#autoUpdate{flex:none;width:18px;height:18px}
+#updateButton.available{color:var(--a);background:var(--raised)}

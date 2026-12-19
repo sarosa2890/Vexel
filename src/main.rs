@@ -7,6 +7,7 @@ mod native;
 mod performance;
 mod popup;
 mod tor;
+mod update;
 use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
 use std::{collections::HashMap, fs, path::PathBuf, thread};
@@ -96,7 +97,20 @@ fn destination(q: &str, mode: &str) -> Result<String> {
     Ok(format!("{base}{enc}"))
 }
 fn main() {
-    if let Err(e) = run() {
+    // Check that the signed payload starts and matches its manifest before committing.
+    if std::env::args_os()
+        .nth(1)
+        .is_some_and(|s| s == "--vexel-probe")
+    {
+        let valid = std::env::args_os()
+            .nth(2)
+            .is_some_and(|s| s == update::VERSION);
+        std::process::exit(if valid { 0 } else { 1 })
+    }
+    let apply = std::env::args_os()
+        .nth(1)
+        .is_some_and(|s| s == "--vexel-apply");
+    if let Err(e) = if apply { update::apply() } else { run() } {
         rfd::MessageDialog::new()
             .set_title("Vexel")
             .set_description(format!("{e:#}"))
@@ -143,6 +157,9 @@ fn shell_message(source: &str, body: &str) -> Option<Value> {
             | "discard"
             | "wake"
             | "tasks"
+            | "update_check"
+            | "update_install"
+            | "update_auto"
             | "power"
     );
     (allowed || cfg!(feature = "smoke")).then_some(v)
@@ -287,6 +304,7 @@ fn run() -> Result<()> {
                     "font/woff2",
                     include_bytes!("../ui/assets/manrope-cyrillic-wght-normal.woff2"),
                 ),
+                "/updates.js" => ("text/javascript", include_bytes!("../ui/updates.js")),
                 "/performance.js" => ("text/javascript", include_bytes!("../ui/performance.js")),
                 "/library.js" => ("text/javascript", include_bytes!("../ui/library.js")),
                 "/style.css" => ("text/css", include_bytes!("../ui/style.css")),
@@ -362,6 +380,10 @@ fn run() -> Result<()> {
     let mut overlay = false;
     let mut ready = false;
     let mut busy = false;
+    let mut checking = false;
+    let mut staged = false;
+    let mut auto_update = false;
+    let mut exiting = false;
     let revision = fs::read_to_string("profile-version")
         .ok()
         .and_then(|v| v.parse().ok())
@@ -372,12 +394,25 @@ fn run() -> Result<()> {
                         _: &tao::event_loop::EventLoopWindowTarget<Value>,
                         flow: &mut ControlFlow| {
         let _guard = &lock;
+        if exiting {
+            *flow = ControlFlow::Exit;
+            return;
+        }
         *flow = ControlFlow::Wait;
         match event {
             Event::WindowEvent {
                 event: WindowEvent::CloseRequested,
                 ..
             } => {
+                if staged
+                    && auto_update
+                    && !busy
+                    && !downloads.borrow().active()
+                    && !cfg!(feature = "smoke")
+                {
+                    let _ = update::schedule(false);
+                }
+                exiting = true;
                 pages.clear();
                 let _ = control.send(tor::Request::Quit);
                 if let Some(t) = worker.take() {
@@ -680,8 +715,52 @@ fn run() -> Result<()> {
                                 send(json!({"items":extensions::list()?}));
                             }
                         }
+                        "update_auto" => auto_update = v["arg"] == true,
+                        "update_check" => {
+                            if checking || staged || cfg!(feature = "smoke") {
+                                return Ok(());
+                            }
+                            if protected {
+                                send(json!({"update":{"state":"paused"}}));
+                                return Ok(());
+                            }
+                            checking = true;
+                            send(json!({"update":{"state":"checking"}}));
+                            let proxy = direct.proxy();
+                            let out = tx.clone();
+                            thread::spawn(move || {
+                                let info = update::check(&proxy).unwrap_or_else(
+                                    |e| json!({"state":"error","message":e.to_string()}),
+                                );
+                                let _ = out.send_event(json!({"cmd":"update_result","info":info}));
+                            });
+                        }
+                        "update_result" => {
+                            checking = false;
+                            staged = v["info"]["state"] == "ready";
+                            send(json!({"update":v["info"]}));
+                        }
+                        "update_install" => {
+                            ensure!(
+                                staged && !cfg!(feature = "smoke"),
+                                "Нет готового обновления"
+                            );
+                            ensure!(
+                                !protected && !busy && !downloads.borrow().active(),
+                                "Выключите TorNET и завершите загрузки и установку расширений"
+                            );
+                            update::schedule(true)?;
+                            exiting = true;
+                            pages.clear();
+                            let _ = control.send(tor::Request::Quit);
+                            if let Some(t) = worker.take() {
+                                let _ = t.join();
+                            }
+                            *flow = ControlFlow::Exit;
+                            return Ok(());
+                        }
                         "init" => send(
-                            json!({"presets":tor::presets(),"config":tor::config(),"items":extensions::list()?}),
+                            json!({"version":update::VERSION,"testing":cfg!(feature="smoke"),"portable":std::env::current_exe()?.with_file_name("portable.flag").is_file(),"presets":tor::presets(),"config":tor::config(),"items":extensions::list()?}),
                         ),
                         "switch" => {
                             let next_mode = v["arg"] == true;

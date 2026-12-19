@@ -40,3 +40,6 @@ WebView2/
 .vscode/
 Thumbs.db
 Desktop.ini
+
+/.vexel-update/
+*.dpapi

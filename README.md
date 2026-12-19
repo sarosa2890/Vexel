@@ -1,6 +1,22 @@
-# Vexel 0.9.0
+# Vexel 1.0.0
 
 Vexel — экспериментальный браузер для Windows x64 на Rust, Tao, Wry и WebView2. В нём есть анимированная стартовая страница, поиск через несколько сервисов, меню расширений и отдельные вкладки для TorNET.
+
+## Обновления в 1.0.0
+
+Кнопка со стрелкой вниз в круге открывает версию, канал GitHub и переключатель автообновлений. Проверка выполняется при запуске и затем раз в шесть часов с учётом времени последней проверки. При ошибке сети повторная попытка запланирована через 15 минут. В TorNET проверка приостанавливается. Отключение автообновлений оставляет ручную проверку и установку с перезапуском.
+
+Первая установка поверх 0.9 выполняется вручную. Закройте Vexel и запустите Setup для того же пользователя или распакуйте Portable в исходную папку с сохранением Data. Автоматические обновления работают начиная с 1.0.
+
+После загрузки новой версии можно перезапустить браузер кнопкой в панели. При включённых автообновлениях можно просто закрыть Vexel. Пока идёт загрузка, она приостановлена или устанавливается расширение, замена откладывается. Сохраните изменения в формах перед выходом. При обновлении сохраняются адреса обычных вкладок и их закрепление, фоновые страницы загружаются при выборе. Временные вкладки TorNET в снимок не входят.
+
+Обе сборки используют один подписанный набор файлов из ZIP. Список заменяемых файлов ограничен программой, её ресурсами и лицензиями. Профили, portable.flag и деинсталлятор Setup остаются на месте. При ошибке замены или проверки запуска программа пытается восстановить предыдущие файлы. Откат не защищает от физического повреждения диска или потери питания.
+
+### Подготовка релиза для разработчика
+
+Для выпуска запустите `./packaging/build.ps1 -SignUpdate` в PowerShell 7 с Node.js. Приложите к стабильному релизу с тегом `vX.Y.Z` оба пакета, `SHA256SUMS.txt` и `update.json`. Обновляющий модуль использует [GitHub Releases](https://docs.github.com/en/rest/releases/releases#get-the-latest-release), проверяет [подпись Ed25519](https://docs.rs/ring/latest/ring/signature/index.html) манифеста и SHA-256 архива. Подпись манифеста отдельна от Windows Authenticode.
+
+Открытый ключ встроен из `packaging/update.pub`. Секретный ключ хранится за пределами проекта в `%LOCALAPPDATA%\VexelSigning\release.dpapi` под [защитой текущей учётной записи Windows](https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata). Сохраните доступ к этой учётной записи и ключу. Смена открытого ключа без переходного релиза прервёт цепочку обновлений. Сборка без `-SignUpdate` предназначена для локального использования.
 
 ## Оформление в 0.9.0
 
@@ -12,16 +28,16 @@ Vexel — экспериментальный браузер для Windows x64 �
 
 При разработке изучили [настройки Vivaldi](https://help.vivaldi.com/desktop/appearance-customization/browser-themes/), [HUD Atlas](https://territorystudio.com/project/atlas/) и [ночные карты NASA](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/). Пейзажи рисует код Vexel. В интерфейсе используются [Manrope](https://fontsource.org/fonts/manrope) с кириллицей и [значки Lucide](https://lucide.dev/license). Лицензии входят в обе сборки.
 
-## Опубликованная версия 0.9.0 для Windows x64
+## Опубликованная версия 1.0.0 для Windows x64
 
 Откройте диспетчер задач по Shift+Esc. Для обновления Portable закройте браузер и распакуйте архив в прежнюю папку, сохранив каталог `Data`.
 
 | Версия | Как запустить | Где хранится профиль |
 | --- | --- | --- |
-| [Portable ZIP](https://github.com/sarosa2890/Vexel/releases/download/v0.9.0/Vexel-0.9.0-Portable-x64.zip) | Распакуйте архив целиком и откройте `Vexel.exe` | `Data` рядом с программой |
-| [Setup EXE](https://github.com/sarosa2890/Vexel/releases/download/v0.9.0/Vexel-0.9.0-Setup-x64.exe) | Установите для текущего пользователя | `%LOCALAPPDATA%\Vexel` |
+| [Portable ZIP](https://github.com/sarosa2890/Vexel/releases/download/v1.0.0/Vexel-1.0.0-Portable-x64.zip) | Распакуйте архив целиком и откройте `Vexel.exe` | `Data` рядом с программой |
+| [Setup EXE](https://github.com/sarosa2890/Vexel/releases/download/v1.0.0/Vexel-1.0.0-Setup-x64.exe) | Установите для текущего пользователя | `%LOCALAPPDATA%\Vexel` |
 
-Для обеих версий нужен [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Шрифты и иконки встроены в приложение. Оставьте папку `bin` рядом с `Vexel.exe` для работы TorNET. На [странице релиза](https://github.com/sarosa2890/Vexel/releases/tag/v0.9.0) доступны контрольные суммы SHA-256.
+Для обеих версий нужен [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Шрифты и иконки встроены в приложение. Оставьте папку `bin` рядом с `Vexel.exe` для работы TorNET. На [странице релиза](https://github.com/sarosa2890/Vexel/releases/tag/v1.0.0) доступны контрольные суммы SHA-256.
 
 ## Вкладки и библиотека в 0.7.0
 

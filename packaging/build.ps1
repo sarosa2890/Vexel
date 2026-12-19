@@ -1,4 +1,4 @@
-param([string]$Makensis = "$PSScriptRoot\..\target\nsis\makensis.exe")
+param([switch]$SignUpdate, [string]$Makensis = "$PSScriptRoot\..\target\nsis\makensis.exe")
 $ErrorActionPreference = 'Stop'
 Set-Location "$PSScriptRoot\.."
 # Keep local source, Cargo cache and PDB paths out of public executables.
@@ -42,10 +42,11 @@ Write-Host "Building Windows Setup..."
 if ($LASTEXITCODE) {throw 'NSIS failed'}
 New-Item "$app\portable.flag" -ItemType File | Out-Null
 Write-Host "Building portable ZIP..."
-$zip = "$dist\Vexel-0.9.0-Portable-x64.zip"
+$zip = "$dist\Vexel-1.0.0-Portable-x64.zip"
 if(Test-Path -LiteralPath $zip){Remove-Item -LiteralPath $zip}
 [IO.Compression.ZipFile]::CreateFromDirectory($app,$zip)
-Get-FileHash $zip,"$dist\Vexel-0.9.0-Setup-x64.exe" | ForEach-Object {
+Get-FileHash $zip,"$dist\Vexel-1.0.0-Setup-x64.exe" | ForEach-Object {
     $_.Hash.ToLowerInvariant()+'  '+[IO.Path]::GetFileName($_.Path)
 } | Set-Content "$dist\SHA256SUMS.txt" -Encoding ascii
+if ($SignUpdate) { & "$PSScriptRoot/sign.ps1" }
 Get-ChildItem $dist | Select-Object Name,Length

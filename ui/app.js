@@ -18,14 +18,18 @@ const post=(cmd,extra={})=>window.ipc?.postMessage(JSON.stringify({cmd,...extra}
 const click=(id,fn)=>$(id).onclick=fn
 const engines={'DuckDuckGo':'shield','Google':'globe','Brave Search':'shield-check','Startpage':'compass'}
 const models={'Google AI':'sparkles',ChatGPT:'aperture',Perplexity:'orbit',Claude:'sun'}
-let engine=localStorage.engine in engines?localStorage.engine:'DuckDuckGo'
-let model=localStorage.model in models?localStorage.model:'ChatGPT'
+let engine=Object.hasOwn(engines,localStorage.engine)?localStorage.engine:'DuckDuckGo'
+let model=Object.hasOwn(models,localStorage.model)?localStorage.model:'ChatGPT'
 let ai=false,active=1,seq=1,tabs=[{id:1}],timer
 let torMode=false,ready=false,offline=false
 const spaces=[{tabs,active},{tabs:[{id:++seq}],active:seq}]
 let addons=[],installing=false,offer=null
 let popupId=null
-let pins=JSON.parse(localStorage.getItem('pins')||'[]')
+let pins=[]
+try{
+ const stored=JSON.parse(localStorage.getItem('pins')||'[]')
+ if(Array.isArray(stored))pins=stored.filter(id=>typeof id==='string')
+}catch{}
 const current=()=>tabs.find(t=>t.id===active)
 function toast(msg){
  clearTimeout(timer);$('toast').hidden=false;$('toast').textContent=msg
@@ -55,6 +59,7 @@ function render(){
   b.querySelector('span').textContent=t.pinned?Array.from(b.title)[0].toLocaleUpperCase():b.title
  }
  for(const el of pool.values())el.remove()
+ if(updateState==='ready'&&$('autoUpdate').checked)try{rememberTabs()}catch{}
  installButton();markStar()
  draw();document.querySelector('.selected')?.scrollIntoView({block:'nearest',inline:'nearest'})
  scene()
@@ -96,7 +101,7 @@ function switchNetwork(notify=true){
  $('query').value=dest.query||''
  if(notify)post('switch',{arg:torMode,id:active})
  jobs=[];syncDownloads();post('downloads')
- network();render();renderAddons();scheduleSleep()
+ network();render();renderAddons();scheduleSleep();scheduleUpdate();updateButtons()
  if(!current().url)$('query').focus()
 }
 function modes(){
@@ -255,6 +260,8 @@ document.addEventListener('keydown',e=>{
 
 })
 window.receive=v=>{
+ if(v.version)setupUpdates(v)
+ if(v.update)updateInfo(v.update)
  if(v.discarded||v.napState||v.metrics||"battery" in v)performanceMessage(v)
  if(v.shortcut)shortcut(v.shortcut)
  if(v.downloads&&v.tor===torMode){
@@ -275,6 +282,7 @@ window.receive=v=>{
   Object.assign(t,v)
   recordVisit(t,v,previous,tabs.includes(t)?torMode:!torMode)
   if(!tabs.includes(t))return
+  if(typeof v.url==='string'&&updateState==='ready'&&$('autoUpdate').checked)try{rememberTabs()}catch{}
   if(t===current()&&typeof v.url==='string'){
    $('query').value=''
    if(v.loading||document.activeElement!==$('url'))$('url').value=v.url
@@ -301,7 +309,7 @@ window.receive=v=>{
   }
   addons=v.items
   pins=pins.filter(id=>addons.some(x=>x.id===id))
-  localStorage.setItem('pins',JSON.stringify(pins))
+  try{localStorage.setItem('pins',JSON.stringify(pins))}catch{toast('Не удалось сохранить закреплённые расширения')}
   renderAddons()
  }
  if(v.offer){

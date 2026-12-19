@@ -108,6 +108,13 @@ impl Downloads {
         }
         Ok(())
     }
+    pub fn active(&self) -> bool {
+        self.jobs.iter().any(|(&id, (_, op))| {
+            snapshot(id, op).map_or(true, |row| {
+                row["status"] == "running" || row["status"] == "paused"
+            })
+        })
+    }
     pub fn busy(&self, tab: u64) -> bool {
         self.owners.iter().any(|(key, id)| {
             *id == tab

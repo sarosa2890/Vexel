@@ -6,6 +6,12 @@
   await new Promise(r=>setTimeout(r,80))
  }}
  try{
+  await wait(()=>$('buildInfo').textContent.includes('Windows x64'))
+  $('updateButton').click()
+  check($('updates').classList.contains('open')&&$('autoUpdate').checked,'update controls')
+  $('autoUpdate').click()
+  check(localStorage.getItem('vexel.autoUpdate')==='off','update opt out')
+  $('autoUpdate').click();closePanels()
   $('energy').value='on';$('energy').dispatchEvent(new Event('change'))
   check(!frame&&document.body.classList.contains('saving'),'static power saver')
   $('energy').value='off';$('energy').dispatchEvent(new Event('change'))
