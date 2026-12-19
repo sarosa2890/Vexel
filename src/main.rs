@@ -276,6 +276,17 @@ fn run() -> Result<()> {
                     include_bytes!("../ui/index.html"),
                 ),
                 "/logo.svg" => ("image/svg+xml", include_bytes!("../ui/logo.svg")),
+                "/appearance.css" => ("text/css", include_bytes!("../ui/appearance.css")),
+                "/appearance.js" => ("text/javascript", include_bytes!("../ui/appearance.js")),
+                "/scenery.js" => ("text/javascript", include_bytes!("../ui/scenery.js")),
+                "/assets/manrope-latin-wght-normal.woff2" => (
+                    "font/woff2",
+                    include_bytes!("../ui/assets/manrope-latin-wght-normal.woff2"),
+                ),
+                "/assets/manrope-cyrillic-wght-normal.woff2" => (
+                    "font/woff2",
+                    include_bytes!("../ui/assets/manrope-cyrillic-wght-normal.woff2"),
+                ),
                 "/performance.js" => ("text/javascript", include_bytes!("../ui/performance.js")),
                 "/library.js" => ("text/javascript", include_bytes!("../ui/library.js")),
                 "/style.css" => ("text/css", include_bytes!("../ui/style.css")),

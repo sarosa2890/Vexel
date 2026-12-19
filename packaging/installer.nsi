@@ -4,20 +4,20 @@ Unicode true
 !include "LogicLib.nsh"
 !define APPKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Vexel"
 Name "Vexel"
-OutFile "..\dist\Vexel-0.8.0-Setup-x64.exe"
+OutFile "..\dist\Vexel-0.9.0-Setup-x64.exe"
 InstallDir "$LOCALAPPDATA\Programs\Vexel"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
-VIProductVersion "0.8.0.0"
+VIProductVersion "0.9.0.0"
 VIAddVersionKey "ProductName" "Vexel"
 VIAddVersionKey "FileDescription" "Vexel Setup"
-VIAddVersionKey "FileVersion" "0.8.0"
-VIAddVersionKey "ProductVersion" "0.8.0"
+VIAddVersionKey "FileVersion" "0.9.0"
+VIAddVersionKey "ProductVersion" "0.9.0"
 VIAddVersionKey "LegalCopyright" "Vexel"
 !define MUI_ICON "Vexel.ico"
 !define MUI_UNICON "Vexel.ico"
 !define MUI_ABORTWARNING
-!define MUI_WELCOMEPAGE_TITLE "Установка Vexel 0.8.0"
+!define MUI_WELCOMEPAGE_TITLE "Установка Vexel 0.9.0"
 !define MUI_WELCOMEPAGE_TEXT "Vexel будет установлен для текущего пользователя.$\r$\n$\r$\nЗакройте открытые окна Vexel. Профиль браузера сохранится. Для работы нужен Microsoft Edge WebView2 Runtime."
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
@@ -42,7 +42,7 @@ Section "Vexel"
  CreateShortcut "$SMPROGRAMS\Vexel.lnk" "$INSTDIR\Vexel.exe"
  WriteRegStr HKCU "${APPKEY}" "DisplayName" "Vexel"
  WriteRegStr HKCU "${APPKEY}" "DisplayIcon" "$INSTDIR\Vexel.exe"
- WriteRegStr HKCU "${APPKEY}" "DisplayVersion" "0.8.0"
+ WriteRegStr HKCU "${APPKEY}" "DisplayVersion" "0.9.0"
  WriteRegStr HKCU "${APPKEY}" "InstallLocation" "$INSTDIR"
  WriteRegStr HKCU "${APPKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
  WriteRegDWORD HKCU "${APPKEY}" "NoModify" 1

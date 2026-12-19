@@ -322,31 +322,38 @@ window.receive=v=>{
 }
 const canvas=document.querySelector('canvas'),g=canvas.getContext('2d')
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+let clockTimer
 let frame=0,last=0,phase=0
 // The mesh changes only on resize. Per frame only the three wave phases move.
 let waves=[]
-function prepareWaves(){
- const {width:w,height:h}=canvas,n=Math.min(300,Math.max(1,Math.ceil(w/5)))
- waves=Array.from({length:36},(_,i)=>{
+function prepareWaves(target){
+ const {width:w,height:h}=target,n=Math.min(300,Math.max(1,Math.ceil(w/5)))
+ return Array.from({length:36},(_,i)=>{
   const t=i/35,points=new Float32Array((n+1)*8)
   for(let j=0;j<=n;j++){
    const u=j/n,edge=(2*u-1)**2,a=19*u+3*t,b=32*u-4*t,c=14*u+4*t
    points.set([u*w,h*(.81+.22*t-.28*edge),-.10*h*edge*Math.sin(a),-.10*h*edge*Math.cos(a),
     -.065*h*edge*Math.cos(b),-.065*h*edge*Math.sin(b),.04*h*Math.sin(c),.04*h*Math.cos(c)],j*8)
   }
-  return {points,color:'rgba(0,240,255,'+(.065+.19*(1-t))+')'}
+  return {points,opacity:.065+.19*(1-t)}
  })
 }
 function landscape(){
- const {width:w,height:h}=canvas
+ if(landscapes[look.paper])return glints(g,look.paper,phase*2)
+ if(look.paper!=='waves')return
+ drawWaves(g,waves,phase,waveColor)
+}
+function drawWaves(g,waves,phase,waveColor){
+ const {width:w,height:h}=g.canvas
  const a=Math.cos(phase),b=Math.sin(phase),c=Math.cos(phase*.7),d=Math.sin(phase*.7),e=Math.cos(phase*.85),f=Math.sin(phase*.85)
  g.clearRect(0,0,w,h);g.lineWidth=.85
- for(const {points:p,color} of waves){
+ for(const {points:p,opacity} of waves){
   g.beginPath()
   for(let j=0;j<p.length;j+=8)g.lineTo(p[j],p[j+1]+p[j+2]*a+p[j+3]*b+p[j+4]*c+p[j+5]*d+p[j+6]*e+p[j+7]*f)
-  g.strokeStyle=color;g.stroke()
+  g.globalAlpha=opacity;g.strokeStyle=waveColor;g.stroke()
  }
 }
+let waveColor
 function animate(now){
  if(now-last>=1000/30-1){
   phase+=Math.min(80,now-last)*.00048;last=now;landscape()
@@ -354,25 +361,54 @@ function animate(now){
  frame=requestAnimationFrame(animate)
 }
 function scene(){
+ tickClock()
  document.body.classList.toggle("saving",saving())
  const home=!current().url
- if(home&&document.querySelector('main').classList.contains('away'))clock()
  document.querySelector('main').classList.toggle('away',!home)
  $('paused').hidden=home||!torMode||ready
  $('paused').lastElementChild.textContent=offline?'TorNET недоступен. Проверьте настройки мостов.':'Вкладка ждёт подключения TorNET'
- const run=home&&!saving()&&!document.hidden&&!reduced.matches&&!$('shade').classList.contains('open')
+ const preview=$('appearance').classList.contains('open')
+ const blocked=saving()||reduced.matches
+ $('motionHint').hidden=!blocked||!look.motion||look.paper==='plain'
+ const moving=look.motion&&!blocked&&!document.hidden&&(preview||(home&&!$('shade').classList.contains('open')))
+ still.classList.toggle('drift',moving&&look.paper==='own')
+ const run=moving&&(look.paper==='waves'||!!landscapes[look.paper])
  if(home&&saving()&&frame)landscape()
  if(!run&&frame){cancelAnimationFrame(frame);frame=0}
  if(run&&!frame){last=performance.now();frame=requestAnimationFrame(animate)}
 }
 function size(){
- canvas.width=canvas.clientWidth;canvas.height=canvas.clientHeight
- prepareWaves();landscape()
+ const scale=Math.min(1,1920/Math.max(1,canvas.clientWidth),1200/Math.max(1,canvas.clientHeight))
+ canvas.width=Math.round(canvas.clientWidth*scale);canvas.height=Math.round(canvas.clientHeight*scale)
+ const key=[look.paper,canvas.width,canvas.height].join('/')
+ if(still.dataset.cache!==key){
+  still.dataset.cache=key
+  still.width=landscapes[look.paper]?canvas.width:1
+  still.height=landscapes[look.paper]?canvas.height:1
+  paintStill(still.getContext('2d'),look.paper)
+ }
+ if(look.paper==='waves'){
+  waveColor=getComputedStyle(document.documentElement).getPropertyValue('--a')
+  waves=prepareWaves(canvas)
+ }
+ landscape()
 }
 window.onresize=size
 document.addEventListener('visibilitychange',scene)
 reduced.addEventListener('change',scene)
 new MutationObserver(scene).observe($('shade'),{attributes:true,attributeFilter:['class']})
-setupLibrary();initPerformance();size();modes();render();post('init')
-function clock(){$('time').textContent=new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}
-clock();setInterval(()=>{if(!current().url&&!document.hidden)clock()},30000)
+setupLibrary();initAppearance();initPerformance();modes();render();post('init')
+function clock(){
+ const now=new Date()
+ $('time').textContent=now.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',second:look.seconds?'2-digit':undefined})
+ $('date').textContent=now.toLocaleDateString('ru-RU',{weekday:'short',day:'numeric',month:'long'})
+}
+function tickClock(){
+ clearTimeout(clockTimer)
+ if(look.showClock&&!document.hidden&&(!current().url||$('appearance').classList.contains('open'))){
+  clock()
+  const step=look.seconds?1000:60000
+  clockTimer=setTimeout(tickClock,step-Date.now()%step+10)
+ }
+}
+tickClock()
