@@ -137,3 +137,49 @@ pub fn watch_address(page: &WebView, id: u64, tx: Tx) -> Result<()> {
     }
     Ok(())
 }
+
+pub fn shortcuts(view: &WebView, tx: Tx) -> Result<()> {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CONTROL, VK_MENU, VK_SHIFT};
+    let mut token = 0;
+    unsafe {
+        view.controller().add_AcceleratorKeyPressed(
+            &webview2_com::AcceleratorKeyPressedEventHandler::create(Box::new(move |_, args| {
+                if let Some(args) = args {
+                    let mut kind = COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN;
+                    args.KeyEventKind(&mut kind)?;
+                    if kind != COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN
+                        || GetKeyState(VK_MENU.0 as i32) < 0
+                    {
+                        return Ok(());
+                    }
+                    let shift = GetKeyState(VK_SHIFT.0 as i32) < 0;
+                    let mut key = 0;
+                    args.VirtualKey(&mut key)?;
+                    let ctrl = GetKeyState(VK_CONTROL.0 as i32) < 0;
+                    if !ctrl && !(key == 27 && shift) {
+                        return Ok(());
+                    }
+                    let action = match (key, shift) {
+                        (27, true) if !ctrl => "tasks",
+                        (72, false) => "history",
+                        (74, false) => "downloads",
+                        (68, false) => "star",
+                        (79, true) => "bookmarks",
+                        (84, false) => "new",
+                        (84, true) => "restore",
+                        (87, false) => "close",
+                        (76, false) => "address",
+                        (9, false) => "next",
+                        (9, true) => "previous",
+                        _ => return Ok(()),
+                    };
+                    args.SetHandled(true)?;
+                    let _ = tx.send_event(json!({"cmd":"shortcut","action":action}));
+                }
+                Ok(())
+            })),
+            &mut token,
+        )?;
+    }
+    Ok(())
+}

@@ -33,34 +33,39 @@ function toast(msg){
 }
 function render(){
  const pool=new Map([...$('tabs').children].map(el=>[+el.dataset.id,el]))
- for(const t of tabs){
+ for(const [index,t] of tabs.entries()){
   let b=pool.get(t.id)
   if(!b){
    b=document.createElement('button')
    b.dataset.id=t.id
    b.innerHTML=icon(t.url?'globe':'square-dashed')+'<span></span>'+icon('x')
-   b.onclick=e=>{
-    if(e.target.closest('[data-lucide="x"]')){
-     post('close',{id:t.id});tabs=tabs.filter(x=>x!==t)
-     if(!tabs.length)return add()
-     select(active===t.id?tabs.at(-1).id:active)
-    }else select(t.id)
-   }
+   wireTab(b,t)
    $('tabs').append(b)
   }
   pool.delete(t.id)
   b.className='tab'+(active===t.id?' selected':'')+(t.loading?' loading':'')
-  const symbol=t.url?'globe':'square-dashed'
+  b.classList.toggle('pinned',!!t.pinned)
+  b.classList.toggle('sleeping',!!t.asleep)
+  b.title=t.title||t.url||'Новая вкладка'
+  b.setAttribute('aria-label',b.title)
+  b.setAttribute('aria-pressed',String(t.id===active))
+  if($('tabs').children[index]!==b)$('tabs').insertBefore(b,$('tabs').children[index]||null)
+  const symbol=t.discarded?'cloud-off':t.asleep?'moon':t.pinned?'pin':t.url?'globe':'square-dashed'
   if(b.firstChild.dataset.lucide!==symbol)b.firstChild.outerHTML=icon(symbol)
-  b.querySelector('span').textContent=t.title||t.url||'Новая вкладка'
+  b.querySelector('span').textContent=t.pinned?Array.from(b.title)[0].toLocaleUpperCase():b.title
  }
  for(const el of pool.values())el.remove()
- installButton()
+ installButton();markStar()
  draw();document.querySelector('.selected')?.scrollIntoView({block:'nearest',inline:'nearest'})
  scene()
 }
 function select(id){
- active=id;post('select',{id});$('url').value=current().url||'';render()
+ const next=tabs.find(t=>t.id===id)
+ selectedTab(next)
+ const reload=next.discarded
+ if(reload){next.discarded=false;next.asleep=false;next.loading=true}
+ active=id;post('select',{id});scheduleSleep();$('url').value=current().url||'';render()
+ if(reload){closePanels();go(next.url,'DuckDuckGo')}
  if(!current().url)$('query').focus()
 }
 function add(){tabs.push({id:++seq});select(seq)}
@@ -90,7 +95,8 @@ function switchNetwork(notify=true){
  $('url').value=dest.draft??current().url??''
  $('query').value=dest.query||''
  if(notify)post('switch',{arg:torMode,id:active})
- network();render()
+ jobs=[];syncDownloads();post('downloads')
+ network();render();renderAddons();scheduleSleep()
  if(!current().url)$('query').focus()
 }
 function modes(){
@@ -170,7 +176,7 @@ function options(item){
  closePanels();add();post('go',{id:active,protected:torMode,options:item.id})
 }
 function openAction(item){
- if(!item.on||item.error)return openExtensions()
+ if(!item.on||item.error||(torMode&&!item.torAllowed))return openExtensions()
  if(item.popup){closePanels();post('popup',{arg:item.id})}
  else if(item.settings)options(item)
  else{openExtensions();toast('Расширение не объявляет меню. Доступно управление через ⋮')}
@@ -181,7 +187,7 @@ function renderAddons(){
  $('pins').replaceChildren()
  $('lite').hidden=addons.some(i=>i.id==='ddkjiahejlhfcafbddmgiahcphecmpfh')
  for(const id of pins){
-  const item=addons.find(x=>x.id===id&&x.on&&!x.error)
+  const item=addons.find(x=>x.id===id&&x.on&&!x.error&&(!torMode||x.torAllowed))
   if(!item)continue
   const b=document.createElement('button');b.title=item.name;b.append(extIcon(item))
   b.dataset.id=id
@@ -203,7 +209,7 @@ function renderAddons(){
   main.append(extIcon(item));main.title=item.name
   const caption=document.createElement('span');caption.textContent=item.name
   const sub=document.createElement('small')
-  sub.textContent=item.error?'Ошибка загрузки':!item.on?'Отключено':item.popup?'Открыть меню':item.settings?'Открыть настройки':'Без всплывающего меню'
+  sub.textContent=item.error?'Ошибка загрузки':!item.on?'Отключено':torMode&&!item.torAllowed?'Нет доступа к TorNET':item.popup?'Открыть меню':item.settings?'Открыть настройки':'Без всплывающего меню'
   main.append(caption);caption.append(sub)
   const pin=document.createElement('button')
   pin.title=pinned?'Открепить':'Закрепить на панели';pin.classList.toggle('on',pinned)
@@ -215,15 +221,16 @@ function renderAddons(){
   const more=document.createElement('button');more.innerHTML=icon('ellipsis-vertical');more.title='Управление'
   const box=document.createElement('div');box.className='addonDetails';box.hidden=true
   more.onclick=()=>{box.hidden=!box.hidden}
-  main.onclick=()=>item.on&&!item.error&&(item.popup||item.settings)?openAction(item):more.click()
+  main.onclick=()=>item.on&&!item.error&&(!torMode||item.torAllowed)&&(item.popup||item.settings)?openAction(item):more.click()
   row.append(main,pin,more)
   const info=document.createElement('p')
-  info.textContent=item.error||[item.version,item.loaded?'Работает':item.on?'Ожидает проверки':'Отключено'].filter(Boolean).join(' · ')
+  info.textContent=item.error||[item.version,torMode&&item.on&&!item.torAllowed?'Нет доступа к TorNET':item.loaded?'Работает':item.on?'Ожидает проверки':'Отключено'].filter(Boolean).join(' · ')
   box.append(info)
   const action=(title,fn)=>{
    const b=document.createElement('button');b.textContent=title;b.onclick=fn;box.append(b)
   }
-  if(item.settings&&item.on&&!item.error)action('Настройки',()=>options(item))
+  if(item.on&&!item.error)action(item.torAllowed?'Запретить в TorNET':'Разрешить в TorNET',()=>post('tor_access',{arg:item.id,allow:!item.torAllowed}))
+  if(item.settings&&item.on&&!item.error&&(!torMode||item.torAllowed))action('Настройки',()=>options(item))
   action(item.on?'Отключить':'Включить',()=>post('toggle',{arg:item.id}))
   action('Удалить',()=>{if(confirm('Удалить расширение '+item.name+'?'))post('delete',{arg:item.id})})
   el.append(row,box);$('items').append(el)
@@ -245,10 +252,15 @@ for(const id of ['rotate','renew'])click(id,()=>{
 })
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'){post('dismiss_popup');closePanels()}
- if(e.ctrlKey&&e.code==='KeyL'){e.preventDefault();$('url').select()}
- if(e.ctrlKey&&e.code==='KeyT'){e.preventDefault();add()}
+
 })
 window.receive=v=>{
+ if(v.discarded||v.napState||v.metrics||"battery" in v)performanceMessage(v)
+ if(v.shortcut)shortcut(v.shortcut)
+ if(v.downloads&&v.tor===torMode){
+  jobs=v.downloads;syncDownloads()
+  if(v.started)toast('Загрузка началась · Ctrl+J')
+ }
  if('popup' in v){popupId=v.popup;markPopup()}
  if(v.note||v.error)toast(v.note||v.error)
  if(v.presets)for(const id of ['obfs4','snowflake'])click(id,()=>{$('enabled').checked=true;$('list').value=v.presets[id]})
@@ -257,14 +269,27 @@ window.receive=v=>{
  if(v.status)network(v.status)
  if(v.cmd==='page'){
   const t=tabs.find(x=>x.id===v.id)||spaces[+!torMode].tabs.find(x=>x.id===v.id)
-  if(!t)return
+  if(!t||t.discarded)return
+  const previous=t.url
+  if(v.url==='about:blank'&&v.loading===false)v={...v,url:'',title:''}
   Object.assign(t,v)
+  recordVisit(t,v,previous,tabs.includes(t)?torMode:!torMode)
   if(!tabs.includes(t))return
-  if(t===current()&&v.url){
+  if(t===current()&&typeof v.url==='string'){
    $('query').value=''
    if(v.loading||document.activeElement!==$('url'))$('url').value=v.url
   }
-  render()
+  if(v.title!==undefined&&!v.url){
+   const el=$('tabs').querySelector('[data-id="'+t.id+'"]')
+   if(el){
+    el.title=t.title||t.url||'Новая вкладка'
+    el.setAttribute('aria-label',el.title)
+    el.querySelector('span').textContent=t.pinned?Array.from(el.title)[0].toLocaleUpperCase():el.title
+   }
+  }else{
+   if(v.loading===false&&t.id!==active)t.idleSince=Date.now()
+   render();scheduleSleep()
+  }
  }
  if(v.items){
   if(localStorage.getItem('pins')===null){
@@ -298,20 +323,28 @@ window.receive=v=>{
 const canvas=document.querySelector('canvas'),g=canvas.getContext('2d')
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 let frame=0,last=0,phase=0
+// The mesh changes only on resize. Per frame only the three wave phases move.
+let waves=[]
+function prepareWaves(){
+ const {width:w,height:h}=canvas,n=Math.min(300,Math.max(1,Math.ceil(w/5)))
+ waves=Array.from({length:36},(_,i)=>{
+  const t=i/35,points=new Float32Array((n+1)*8)
+  for(let j=0;j<=n;j++){
+   const u=j/n,edge=(2*u-1)**2,a=19*u+3*t,b=32*u-4*t,c=14*u+4*t
+   points.set([u*w,h*(.81+.22*t-.28*edge),-.10*h*edge*Math.sin(a),-.10*h*edge*Math.cos(a),
+    -.065*h*edge*Math.cos(b),-.065*h*edge*Math.sin(b),.04*h*Math.sin(c),.04*h*Math.cos(c)],j*8)
+  }
+  return {points,color:'rgba(0,240,255,'+(.065+.19*(1-t))+')'}
+ })
+}
 function landscape(){
  const {width:w,height:h}=canvas
- g.clearRect(0,0,w,h)
- const n=Math.min(300,Math.ceil(w/5))
- for(let i=0;i<36;i++){
-  const t=i/35
+ const a=Math.cos(phase),b=Math.sin(phase),c=Math.cos(phase*.7),d=Math.sin(phase*.7),e=Math.cos(phase*.85),f=Math.sin(phase*.85)
+ g.clearRect(0,0,w,h);g.lineWidth=.85
+ for(const {points:p,color} of waves){
   g.beginPath()
-  for(let j=0;j<=n;j++){
-   const u=j/n,edge=(2*u-1)**2
-   const z=.81+.22*t-edge*(.28+.10*Math.sin(19*u+3*t+phase)+.065*Math.cos(32*u-4*t-phase*.7))+.04*Math.sin(14*u+4*t+phase*.85)
-   g.lineTo(u*w,z*h)
-  }
-  g.strokeStyle='rgba(0,240,255,'+(.065+.19*(1-t))+')'
-  g.lineWidth=.85;g.stroke()
+  for(let j=0;j<p.length;j+=8)g.lineTo(p[j],p[j+1]+p[j+2]*a+p[j+3]*b+p[j+4]*c+p[j+5]*d+p[j+6]*e+p[j+7]*f)
+  g.strokeStyle=color;g.stroke()
  }
 }
 function animate(now){
@@ -321,22 +354,25 @@ function animate(now){
  frame=requestAnimationFrame(animate)
 }
 function scene(){
+ document.body.classList.toggle("saving",saving())
  const home=!current().url
+ if(home&&document.querySelector('main').classList.contains('away'))clock()
  document.querySelector('main').classList.toggle('away',!home)
  $('paused').hidden=home||!torMode||ready
  $('paused').lastElementChild.textContent=offline?'TorNET недоступен. Проверьте настройки мостов.':'Вкладка ждёт подключения TorNET'
- const run=home&&!document.hidden&&!reduced.matches&&!$('shade').classList.contains('open')
+ const run=home&&!saving()&&!document.hidden&&!reduced.matches&&!$('shade').classList.contains('open')
+ if(home&&saving()&&frame)landscape()
  if(!run&&frame){cancelAnimationFrame(frame);frame=0}
  if(run&&!frame){last=performance.now();frame=requestAnimationFrame(animate)}
 }
 function size(){
  canvas.width=canvas.clientWidth;canvas.height=canvas.clientHeight
- landscape()
+ prepareWaves();landscape()
 }
 window.onresize=size
 document.addEventListener('visibilitychange',scene)
 reduced.addEventListener('change',scene)
 new MutationObserver(scene).observe($('shade'),{attributes:true,attributeFilter:['class']})
-size();modes();render();post('init')
+setupLibrary();initPerformance();size();modes();render();post('init')
 function clock(){$('time').textContent=new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}
-clock();setInterval(clock,30000)
+clock();setInterval(()=>{if(!current().url&&!document.hidden)clock()},30000)

@@ -102,3 +102,40 @@ aside:not(.open){visibility:hidden;transition:transform .32s ease,visibility 0s 
 #offer{padding:18px}#offer .primary{width:100%}
 #downloading{padding:10px;color:var(--a)}
 @media(max-width:1100px){#pins{max-width:110px}#engine{max-width:36px;font-size:0;gap:0}#engine svg:last-child{display:none}}
+#star.on svg{fill:currentColor}button:disabled{opacity:.42;cursor:default}
+#tabs{min-width:0}.tab.pinned{width:42px;min-width:42px;justify-content:center;color:var(--a)}
+.tab.pinned{gap:3px;padding:0 4px}.tab.pinned span{flex:none;font-weight:600}.tab.pinned svg:first-child{width:12px}.tab.pinned svg:last-child{display:none}.tab.drop{box-shadow:inset 3px 0 var(--a)}
+#tabMenu{display:none;position:fixed;top:44px;background:var(--panel);padding:7px;width:255px;border:1px solid var(--edge);border-radius:8px;box-shadow:0 12px 32px #0008}
+#tabMenu.open{display:block}#tabMenu button{width:100%;justify-content:flex-start}
+#library{display:flex;flex-direction:column;padding:0;width:min(462px,95vw);overflow:hidden}
+#library .ext-head{padding:18px 18px 12px 23px;border:0}#library h2{font-size:23px}
+.shelf,.shelfTools,.entry{display:flex;align-items:center;gap:4px}
+.shelf{margin:0 20px 14px;padding:4px;background:#0e1016;border-radius:7px}
+.shelf button{flex:1;font-size:13px;font-weight:600}.shelf button.on{background:#20313a}
+.filter{margin:0 20px;gap:10px;background:#101117;border:1px solid var(--edge);padding:10px 12px;font-size:14px;border-radius:6px;color:#c5ccda}
+.filter:focus-within{border-color:var(--a)}.shelfTools{justify-content:space-between;margin:6px 21px;color:#989fb3;font-size:12px;min-height:34px}
+#entries{overflow:auto;flex:1;padding:0 12px 20px;scrollbar-color:#454b60 transparent;scrollbar-width:thin}
+#entries small{display:block;padding:13px 10px 7px}#entries p{padding:4px 12px}
+.entry{border-bottom:1px solid #252834;padding:5px 0}.entry:hover{background:#ffffff04}
+.entry>div,.entry .visit{display:block;min-width:0;flex:1;text-align:left;padding:7px 10px;height:auto}
+.entry strong,.entry span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;unicode-bidi:plaintext}
+.entry strong{font-weight:500;color:#e9edf8}.entry span{margin-top:4px;font-size:12px;color:#9da6ba}
+.entry progress{display:block;width:100%;height:4px;margin-top:8px;accent-color:var(--a)}
+#libraryHint{font-size:12px;margin:0;padding:14px 22px;border-top:1px solid var(--edge)}#libraryHint:empty{display:none}
+@media(max-width:1100px){nav{padding-inline:7px;gap:1px}#install{max-width:118px;white-space:normal;font-size:11px}}
+#tasks{display:flex;flex-direction:column;padding:0;width:min(690px,96vw);overflow:hidden}
+#tasks .ext-head{padding:18px 22px}#tasks h2{font-size:21px}
+.meters,.taskSettings,.taskBar{display:flex;align-items:center;gap:12px;padding:12px 22px}
+.meters{background:#101219;border-bottom:1px solid var(--edge);padding-block:18px}
+.meters div{flex:1;font-size:12px;color:#aab1c3}.meters strong{display:block;color:var(--a);font:20px Jet;margin-top:6px}
+.taskSettings label{flex:1;font-size:13px;gap:8px}.taskSettings select{background:#101219;color:#fff;padding:7px;border:1px solid #373c50;border-radius:4px}
+.taskBar{justify-content:space-between;font-size:13px;padding-block:0 10px;color:#9da6ba}.taskBar button{background:#222735}
+.task{display:grid;grid-template-columns:minmax(0,1fr) 100px 65px repeat(3,34px);gap:4px;align-items:center;border-bottom:1px solid #292d3a;padding:5px 16px}
+.task.labels{font-size:12px;color:#a1acc3;background:#11141d;padding-block:9px}
+.task>span{text-align:right;font-size:12px;font-variant-numeric:tabular-nums;padding-right:6px}.labels>span:first-child{text-align:left;padding-left:9px}
+.task button:first-child{display:block;height:auto;text-align:left;overflow:hidden;padding:7px 9px}
+.task strong,.task button span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+.task button span{color:#98a3b8;font-size:12px;margin-top:4px}
+#taskRows{overflow:auto;flex:1;scrollbar-width:thin}#tasks p{border-top:1px solid var(--edge);padding:12px 22px;margin:0;font-size:12px}
+.tab.sleeping{color:#909bb0;background:#101117}.tab.sleeping svg:first-child{color:#a5aeec}
+body.saving *,body.saving *:before,body.saving *:after{animation:none!important;transition:none!important}

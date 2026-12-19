@@ -1,8 +1,10 @@
 #![windows_subsystem = "windows"]
 mod addons;
 mod direct;
+mod downloads;
 mod extensions;
 mod native;
+mod performance;
 mod popup;
 mod tor;
 use anyhow::{Context, Result, ensure};
@@ -101,6 +103,63 @@ fn main() {
             .show();
     }
 }
+fn shell_message(source: &str, body: &str) -> Option<Value> {
+    if !matches!(
+        source,
+        "http://vexel.localhost/index.html" | "vexel://localhost/index.html"
+    ) || body.len() > 256 * 1024
+    {
+        return None;
+    }
+    let v: Value = serde_json::from_str(body).ok()?;
+    let cmd = v["cmd"].as_str()?;
+    let allowed = matches!(
+        cmd,
+        "init"
+            | "new"
+            | "select"
+            | "close"
+            | "switch"
+            | "save"
+            | "overlay"
+            | "go"
+            | "back"
+            | "forward"
+            | "reload"
+            | "folder"
+            | "crx"
+            | "store"
+            | "store_link"
+            | "lite"
+            | "manager"
+            | "popup"
+            | "dismiss_popup"
+            | "toggle"
+            | "delete"
+            | "tor_access"
+            | "downloads"
+            | "download_action"
+            | "nap"
+            | "discard"
+            | "wake"
+            | "tasks"
+            | "power"
+    );
+    (allowed || cfg!(feature = "smoke")).then_some(v)
+}
+
+#[test]
+fn shell_boundary() {
+    let source = "http://vexel.localhost/index.html";
+    let msg = r#"{"cmd":"manager"}"#;
+    assert!(shell_message(source, msg).is_some());
+    assert!(shell_message("https://example.org/index.html", msg).is_none());
+    assert!(shell_message("http://vexel.localhost.invalid/index.html", msg).is_none());
+    if !cfg!(feature = "smoke") {
+        assert!(shell_message(source, r#"{"cmd":"state"}"#).is_none());
+    }
+}
+
 fn run() -> Result<()> {
     #[cfg(not(feature = "smoke"))]
     let home = {
@@ -121,9 +180,13 @@ fn run() -> Result<()> {
     #[cfg(feature = "smoke")]
     {
         test_origin()?;
+        let transport = match std::env::var("VEXEL_TEST_BRIDGE").as_deref() {
+            Ok("snowflake") => "snowflake",
+            _ => "obfs4",
+        };
         fs::write(
             "bridges.json",
-            serde_json::to_string(&json!({"enabled":true,"list":tor::presets()["obfs4"]}))?,
+            serde_json::to_string(&json!({"enabled":true,"list":tor::presets()[transport]}))?,
         )?;
         thread::spawn(|| {
             thread::sleep(std::time::Duration::from_secs(190));
@@ -156,7 +219,7 @@ fn run() -> Result<()> {
     let ui = WebViewBuilder::new_with_web_context(&mut ctx)
         .with_custom_protocol("vexel".into(), |_, request| {
             let (mime, bytes): (&str, &'static [u8]) = match request.uri().path() {
-                #[cfg(feature = "addon-test")]
+                #[cfg(all(feature = "addon-test", not(feature = "library-test")))]
                 "/app.js" => (
                     "text/javascript",
                     concat!(
@@ -166,13 +229,43 @@ fn run() -> Result<()> {
                     )
                     .as_bytes(),
                 ),
-                #[cfg(all(feature = "smoke", not(feature = "addon-test")))]
+                #[cfg(feature = "library-test")]
+                "/app.js" => (
+                    "text/javascript",
+                    concat!(
+                        include_str!("../ui/app.js"),
+                        "\n",
+                        include_str!("../tests/library.js")
+                    )
+                    .as_bytes(),
+                ),
+                #[cfg(all(
+                    feature = "smoke",
+                    not(any(
+                        feature = "addon-test",
+                        feature = "library-test",
+                        feature = "perf-test"
+                    ))
+                ))]
                 "/app.js" => (
                     "text/javascript",
                     concat!(
                         include_str!("../ui/app.js"),
                         "\n",
                         include_str!("../tests/smoke.js")
+                    )
+                    .as_bytes(),
+                ),
+                #[cfg(all(
+                    feature = "perf-test",
+                    not(any(feature = "addon-test", feature = "library-test"))
+                ))]
+                "/app.js" => (
+                    "text/javascript",
+                    concat!(
+                        include_str!("../ui/app.js"),
+                        "\n",
+                        include_str!("../tests/perf.js")
                     )
                     .as_bytes(),
                 ),
@@ -183,6 +276,8 @@ fn run() -> Result<()> {
                     include_bytes!("../ui/index.html"),
                 ),
                 "/logo.svg" => ("image/svg+xml", include_bytes!("../ui/logo.svg")),
+                "/performance.js" => ("text/javascript", include_bytes!("../ui/performance.js")),
+                "/library.js" => ("text/javascript", include_bytes!("../ui/library.js")),
                 "/style.css" => ("text/css", include_bytes!("../ui/style.css")),
                 "/assets/jetbrains-mono-cyrillic-400-normal.woff2" => (
                     "font/woff2",
@@ -220,11 +315,15 @@ fn run() -> Result<()> {
         })
         .with_new_window_req_handler(|_, _| NewWindowResponse::Deny)
         .with_ipc_handler(move |req| {
-            if let Ok(v) = serde_json::from_str::<Value>(req.body()) {
+            if let Some(v) = shell_message(&req.uri().to_string(), req.body()) {
                 let _ = ipc.send_event(v);
             }
         })
         .build(&window)?;
+    native::shortcuts(&ui, tx.clone())?;
+    let downloads = std::rc::Rc::new(std::cell::RefCell::new(downloads::Downloads::default()));
+    let ui = std::rc::Rc::new(ui);
+    let focus = ui.clone();
     let send = move |v: Value| {
         let _ = ui.evaluate_script(&format!("window.receive?.({v})"));
     };
@@ -244,6 +343,10 @@ fn run() -> Result<()> {
     let mut popup: Option<popup::Popup> = None;
     let mut serial = 0u64;
     let mut visible = None;
+    let mut blank_pages = std::collections::HashSet::new();
+    let mut capture = std::collections::HashSet::new();
+    let mut sleeping = std::collections::HashSet::new();
+    let mut pending = HashMap::<u64, u64>::new();
     let mut active = 1;
     let mut overlay = false;
     let mut ready = false;
@@ -278,7 +381,7 @@ fn run() -> Result<()> {
                 if let Some(panel) = popup.as_mut() {
                     let _ = panel.layout(&window, &Value::Null);
                 }
-                for p in pages.values() {
+                if let Some(p) = visible.and_then(|key| pages.get(&key)) {
                     let _ = p.set_bounds(bounds(&window));
                 }
             }
@@ -315,6 +418,7 @@ fn run() -> Result<()> {
                             | "back"
                             | "forward"
                             | "reload"
+                            | "tor_access"
                             | "dismiss_popup"
                             | "manager"
                             | "save"
@@ -359,7 +463,130 @@ fn run() -> Result<()> {
                         }
                         slot.insert(session);
                     }
+                    if matches!(cmd, "select" | "go" | "switch" | "wake") {
+                        let mode = if cmd == "switch" {
+                            v["arg"] == true
+                        } else {
+                            protected
+                        };
+                        if (sleeping.contains(&id) || pending.contains_key(&id) || cmd == "wake")
+                            && pages.contains_key(&(mode, id))
+                            && (cmd != "wake" || v["tor"] == mode)
+                        {
+                            pending.remove(&id);
+                            if sleeping.contains(&id) {
+                                native::resume(&pages[&(mode, id)])?;
+                                sleeping.remove(&id);
+                            }
+                            send(json!({"napState":id,"asleep":false}));
+                        }
+                    }
                     match cmd {
+                        "power" => send(json!({"battery":performance::on_battery()})),
+                        "tasks" => performance::sample(&pages, protected, tx.clone()),
+                        "metrics" => {
+                            if v["tor"] == protected {
+                                send(json!({"metrics":v}))
+                            }
+                        }
+                        "capture" => {
+                            if pages.keys().any(|key| key.1 == id) {
+                                capture.insert(id);
+                            }
+                        }
+                        "discard" => {
+                            ensure!(
+                                v["tor"] == protected
+                                    && id != active
+                                    && sleeping.contains(&id)
+                                    && !downloads.borrow().busy(id),
+                                "Выгрузка доступна только для спящей вкладки"
+                            );
+                            pages.remove(&(protected, id));
+                            pending.remove(&id);
+                            sleeping.remove(&id);
+                            retries.remove(&id);
+                            capture.remove(&id);
+                            send(json!({"discarded":id}));
+                        }
+                        "nap" | "nap_checked" => {
+                            let token = v["token"].as_u64().unwrap_or_default();
+                            if cmd == "nap_checked" && pending.get(&id) != Some(&token) {
+                                return Ok(());
+                            }
+                            let Some(page) = pages.get(&(protected, id)) else {
+                                return Ok(());
+                            };
+                            if v["tor"] != protected || active == id || sleeping.contains(&id) {
+                                return Ok(());
+                            }
+                            let reason = if capture.contains(&id) {
+                                "Камера или микрофон"
+                            } else if downloads.borrow().busy(id) {
+                                "Загрузка файла"
+                            } else if performance::audio(page) {
+                                "Воспроизводится звук"
+                            } else if cmd == "nap_checked" && v["safe"] != true {
+                                "Медиа или звонок"
+                            } else {
+                                ""
+                            };
+                            if !reason.is_empty() {
+                                pending.remove(&id);
+                                send(json!({"napState":id,"asleep":false,"reason":reason}));
+                            } else if cmd == "nap" {
+                                pending.insert(id, token);
+                                let notify = tx.clone();
+                                let mode = protected;
+                                page.evaluate_script_with_callback(include_str!("../ui/idle.js"),move|s|{
+                                    let _=notify.send_event(json!({"cmd":"nap_checked","id":id,"tor":mode,"token":token,"safe":s=="true"}));
+                                })?;
+                            } else if performance::suspend(page, id, protected, token, tx.clone())
+                                .is_err()
+                            {
+                                pending.remove(&id);
+                                send(
+                                    json!({"napState":id,"asleep":false,"reason":"Сон недоступен"}),
+                                );
+                            }
+                        }
+                        "nap_result" => {
+                            let mode = v["tor"] == true;
+                            if let Some(page) = pages.get(&(mode, id)) {
+                                if pending.get(&id).copied() == v["token"].as_u64()
+                                    && protected == mode
+                                    && active != id
+                                {
+                                    pending.remove(&id);
+                                    let ok = v["ok"] == true;
+                                    if ok {
+                                        sleeping.insert(id);
+                                    }
+                                    send(
+                                        json!({"napState":id,"asleep":ok,"reason":if ok{""}else{"Вкладка занята"}}),
+                                    );
+                                } else if (mode || !protected)
+                                    && !sleeping.contains(&id)
+                                    && !pending.contains_key(&id)
+                                {
+                                    native::resume(page)?;
+                                }
+                            }
+                        }
+                        #[cfg(feature = "addon-test")]
+                        "test_tor_access" => {
+                            if let std::collections::hash_map::Entry::Vacant(slot) =
+                                sessions.entry(true)
+                            {
+                                slot.insert(addons::Session::create(
+                                    &window,
+                                    &mut contexts[1],
+                                    tor::browser_args(TOR_ARGS),
+                                    true,
+                                )?);
+                            }
+                            send(json!({"torEnabled":sessions[&true].test_enabled(arg)?}));
+                        }
                         #[cfg(feature = "addon-test")]
                         "test_escape" => {
                             popup.as_ref().context("missing popup")?.view.evaluate_script(
@@ -459,9 +686,12 @@ fn run() -> Result<()> {
                             epoch += 1;
                             switch_epoch = epoch;
                             retries.clear();
+                            for (tab, _) in pending.drain() {
+                                send(json!({"napState":tab,"asleep":false}));
+                            }
                             protected = next_mode;
                             for (&(is_tor, tab), p) in &pages {
-                                if is_tor {
+                                if is_tor || sleeping.contains(&tab) {
                                     continue;
                                 }
                                 if protected {
@@ -479,7 +709,7 @@ fn run() -> Result<()> {
                         }
                         "suspended" => {
                             if let Some(p) = pages.get(&(false, id)) {
-                                if !protected {
+                                if !protected && !sleeping.contains(&id) {
                                     // The user may have toggled back before TrySuspend completed.
                                     let _ = native::resume(p);
                                 } else if v["epoch"] == switch_epoch && v["ok"] != true {
@@ -510,6 +740,10 @@ fn run() -> Result<()> {
                         "select" => active = id,
                         "close" => {
                             pages.remove(&(protected, id));
+                            sleeping.remove(&id);
+                            pending.remove(&id);
+                            blank_pages.remove(&id);
+                            capture.remove(&id);
                             retries.remove(&id);
                         }
                         "back" | "forward" | "reload" => {
@@ -545,6 +779,7 @@ fn run() -> Result<()> {
                             if protected {
                                 retries.insert(id, (url.clone(), None));
                             }
+                            blank_pages.remove(&id);
                             if let Some(p) = pages.get(&(protected, id)) {
                                 p.load_url(&url)?
                             } else {
@@ -580,6 +815,15 @@ fn run() -> Result<()> {
                                     })
                                     .build_as_child(&window).context("Вкладка")?;
                                 native::watch_address(&page, id, tx.clone())?;
+                                performance::watch_capture(&page, id, tx.clone())?;
+                                native::shortcuts(&page, tx.clone())?;
+                                downloads::Downloads::attach(
+                                    &downloads,
+                                    &page,
+                                    protected,
+                                    id,
+                                    tx.clone(),
+                                )?;
                                 if protected {
                                     native::watch(&page, id, tx.clone())?;
                                 }
@@ -621,7 +865,44 @@ fn run() -> Result<()> {
                                 }
                             }
                         }
-                        "page" => send(v.clone()),
+                        "shortcut" => {
+                            popup.take();
+                            let _ = focus.focus();
+                            send(json!({"shortcut":v["action"]}));
+                        }
+                        "downloads" | "download_changed" | "download_action" => {
+                            if cmd == "download_action" {
+                                ensure!(v["tor"] == protected, "Режим изменился");
+                                if arg == "resume" {
+                                    ensure!(can_browse(protected, ready), "Дождитесь подключения");
+                                }
+                                downloads::Downloads::action(
+                                    &downloads,
+                                    protected,
+                                    v["key"].as_u64().context("Загрузка")?,
+                                    arg,
+                                )?;
+                            }
+                            if cmd != "download_changed" || v["tor"] == protected {
+                                send(
+                                    json!({"downloads":downloads.borrow().list(protected),"tor":protected,"started":v["started"]}),
+                                );
+                            }
+                        }
+                        "page" => {
+                            if v["loading"] == true {
+                                capture.remove(&id);
+                            }
+                            // A direct link to an attachment can leave a new WebView on about:blank.
+                            if v["url"] == "about:blank" && v["loading"] == false {
+                                if pages.keys().any(|key| key.1 == id) {
+                                    blank_pages.insert(id);
+                                }
+                            } else if v["url"].is_string() {
+                                blank_pages.remove(&id);
+                            }
+                            send(v.clone())
+                        }
                         "folder" | "crx" | "store" | "lite" | "store_link" => {
                             ensure!(!busy, "Установка уже выполняется");
                             let mut expected = None;
@@ -687,7 +968,7 @@ fn run() -> Result<()> {
                                 let _ = out.send_event(json!({"cmd":"installed","error":error}));
                             });
                         }
-                        "installed" | "toggle" | "delete" => {
+                        "installed" | "toggle" | "delete" | "tor_access" => {
                             if cmd == "installed" {
                                 busy = false;
                                 if let Some(e) = v["error"].as_str() {
@@ -700,7 +981,11 @@ fn run() -> Result<()> {
                                         session.uninstall(arg)?;
                                     }
                                 }
-                                extensions::change(cmd, arg)?
+                                if cmd == "tor_access" {
+                                    extensions::set_tor_access(arg, v["allow"] == true)?;
+                                } else {
+                                    extensions::change(cmd, arg)?
+                                }
                             }
                             for session in sessions.values_mut() {
                                 session.sync()?;
@@ -727,14 +1012,17 @@ fn run() -> Result<()> {
                         _ => {}
                     }
                     let key = (protected, active);
-                    let next =
-                        (!overlay && can_browse(protected, ready) && pages.contains_key(&key))
-                            .then_some(key);
+                    let next = (!overlay
+                        && !blank_pages.contains(&active)
+                        && can_browse(protected, ready)
+                        && pages.contains_key(&key))
+                    .then_some(key);
                     if next != visible {
                         if let Some(p) = visible.and_then(|k| pages.get(&k)) {
                             p.set_visible(false)?;
                         }
                         if let Some(p) = next.and_then(|k| pages.get(&k)) {
+                            p.set_bounds(bounds(&window))?;
                             p.set_visible(true)?;
                         }
                         visible = next;
@@ -811,7 +1099,65 @@ fn test_origin() -> Result<()> {
                 continue;
             };
             let path = String::from_utf8_lossy(&buf[..size]);
-            let body = if path.starts_with("GET /single-page ") {
+            if path.starts_with("GET /download-test") {
+                let start = path
+                    .lines()
+                    .filter_map(|line| {
+                        line.to_ascii_lowercase()
+                            .strip_prefix("range: bytes=")?
+                            .split('-')
+                            .next()?
+                            .parse::<usize>()
+                            .ok()
+                    })
+                    .next()
+                    .unwrap_or(0);
+                thread::spawn(move || {
+                    let len = 1024 * 1024;
+                    if start >= len {
+                        return;
+                    }
+                    let status = if start > 0 {
+                        format!(
+                            "206 Partial Content\r\nContent-Range: bytes {start}-{}/{len}",
+                            len - 1
+                        )
+                    } else {
+                        "200 OK".into()
+                    };
+                    let _ = write!(
+                        client,
+                        "HTTP/1.1 {status}\r\nAccept-Ranges: bytes\r\nETag: \"sample\"\r\nContent-Disposition: attachment; filename=sample.txt\r\nContent-Type: application/octet-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                        len - start
+                    );
+                    for i in (start..len).step_by(16384) {
+                        if client
+                            .write_all(&[b'A'; 16384][..16384.min(len - i)])
+                            .is_err()
+                        {
+                            break;
+                        }
+                        thread::sleep(std::time::Duration::from_millis(45));
+                    }
+                });
+                continue;
+            }
+            let body = if path.starts_with("GET /media-test ") {
+                r#"<video muted autoplay></video><canvas></canvas><script>window.onload=()=>{const c=document.querySelector('canvas');document.querySelector('video').srcObject=c.captureStream(1);c.getContext('2d').fillRect(0,0,20,20);document.title='media-ready'}</script>"#.to_string()
+            } else if path.starts_with("GET /bench?") {
+                r#"<body style="height:3000px"><input id="draft"><script>
+                const marker=Math.random().toString(36).slice(2);
+                draft.value=marker;scrollTo(0,200);
+                let tick=0;
+                function update(){
+                  const start=performance.now();
+                  while(performance.now()-start<5){}
+                  document.title=marker+' '+(++tick)+' '+draft.value+'@'+scrollY;
+                }
+                update();setInterval(update,250)
+                </script>"#
+                    .to_string()
+            } else if path.starts_with("GET /single-page ") {
                 "<script>setTimeout(()=>history.pushState({},'', '/details/second'),150)</script>"
                     .to_string()
             } else if path.starts_with("GET /filter?") {

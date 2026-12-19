@@ -1,9 +1,10 @@
 ;(async()=>{
  const id="ddkjiahejlhfcafbddmgiahcphecmpfh"
- let items=[],probe=null,error=''
+ let items=[],probe=null,error='',torEnabled=null
  const before=window.receive
  window.receive=v=>{
   before(v)
+  if('torEnabled' in v)torEnabled=v.torEnabled
   if(v.items){items=v.items;post('registry',{items:items.map(({icon,...r})=>r)})}
   if(v.probe)probe=JSON.parse(v.probe)
   if(v.error){error=v.error;post('problem',{error})}
@@ -60,6 +61,19 @@
   $('ext').click();$('lite').click()
   await wait(()=>items.length===1,120000)
   check(items[0].loaded&&items[0].settings,'registered')
+  check(items[0].torAllowed===false,'Tor opt-in default')
+  const checkTor=async expected=>{
+   torEnabled=null
+   post('test_tor_access',{arg:id})
+   await wait(()=>torEnabled!==null)
+   check(torEnabled===expected,'Tor WebView2 extension enabled = '+expected)
+  }
+  await checkTor(false)
+  post('tor_access',{arg:id,allow:true});await wait(()=>items[0].torAllowed)
+  await checkTor(true)
+  post('tor_access',{arg:id,allow:false});await wait(()=>!items[0].torAllowed)
+  await checkTor(false)
+  check(items[0].loaded,'ordinary profile stays enabled')
   closePanels()
   await visit(2,true)
   await popupTest(items[0])

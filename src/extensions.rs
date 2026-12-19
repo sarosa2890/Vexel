@@ -184,28 +184,47 @@ fn unpack(data: &[u8], dst: &Path, expected: Option<&str>) -> Result<String> {
     fs::write(dst.join("manifest.json"), serde_json::to_vec_pretty(&m)?)?;
     Ok(name)
 }
-fn copy_dir(src: &Path, dst: &Path, left: &mut u64) -> Result<()> {
+fn regular_entry(path: &Path) -> Result<fs::Metadata> {
+    use std::os::windows::fs::MetadataExt;
+    let meta = fs::symlink_metadata(path)?;
+    const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
+    ensure!(
+        meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT == 0,
+        "Ссылки и точки повторной обработки запрещены"
+    );
+    Ok(meta)
+}
+fn copy_dir(src: &Path, dst: &Path, left: &mut u64, count: &mut usize, depth: usize) -> Result<()> {
+    ensure!(depth <= 48, "Слишком много вложенных папок");
     ensure!(!dst.starts_with(src), "Выберите папку расширения");
     fs::create_dir_all(dst)?;
     for item in fs::read_dir(src)? {
         let e = item?;
         let p = e.path();
         let d = dst.join(e.file_name());
-        ensure!(!p.is_symlink(), "Ссылки запрещены");
+        *count += 1;
+        ensure!(*count <= 15000, "Слишком много файлов");
+        let meta = regular_entry(&p)?;
         if e.file_name() == "_metadata" {
             continue;
         }
-        if p.is_dir() {
-            copy_dir(&p, &d, left)?
+        if meta.is_dir() {
+            copy_dir(&p, &d, left, count, depth + 1)?
         } else {
-            *left = left.checked_sub(e.metadata()?.len()).context("Limit")?;
+            *left = left.checked_sub(meta.len()).context("Limit")?;
             fs::copy(p, d)?;
         }
     }
     Ok(())
 }
 fn manifest(p: &Path) -> Result<Value> {
-    let v: Value = serde_json::from_slice(&fs::read(p.join("manifest.json"))?)?;
+    let file = p.join("manifest.json");
+    let meta = regular_entry(&file)?;
+    ensure!(
+        meta.is_file() && meta.len() <= 4 << 20,
+        "Недопустимый manifest.json"
+    );
+    let v: Value = serde_json::from_slice(&fs::read(file)?)?;
     ensure!(
         v["manifest_version"] == 3 && v["name"].is_string() && v["version"].is_string(),
         "Нужен manifest.json версии 3"
@@ -267,6 +286,21 @@ fn icon(root: &Path, m: &Value) -> Option<String> {
     }
     None
 }
+fn tor_flag(id: &str) -> PathBuf {
+    Path::new("disabled").join(format!("{id}.tor-allowed"))
+}
+pub fn set_tor_access(id: &str, allow: bool) -> Result<()> {
+    ensure!(
+        valid(id) && Path::new("extensions").join(id).is_dir(),
+        "Расширение не найдено"
+    );
+    if allow {
+        fs::write(tor_flag(id), [])?;
+    } else if tor_flag(id).exists() {
+        fs::remove_file(tor_flag(id))?;
+    }
+    Ok(())
+}
 pub fn list() -> Result<Value> {
     let mut out = vec![];
     for dir in ["extensions", "disabled"] {
@@ -280,7 +314,7 @@ pub fn list() -> Result<Value> {
             let on =
                 dir == "extensions" && !Path::new("disabled").join(format!("{id}.off")).exists();
             match manifest(&e.path()){
-                Ok(m)=>out.push(json!({"id":id,"name":display_name(&e.path(),&m),"version":m["version"],"icon":icon(&e.path(),&m),"popup":m["action"]["default_popup"].is_string(),"settings":m["options_ui"]["page"].is_string()||m["options_page"].is_string(),"on":on})),
+                Ok(m)=>out.push(json!({"id":id,"torAllowed":tor_flag(&id).is_file(),"name":display_name(&e.path(),&m),"version":m["version"],"icon":icon(&e.path(),&m),"popup":m["action"]["default_popup"].is_string(),"settings":m["options_ui"]["page"].is_string()||m["options_page"].is_string(),"on":on})),
                 Err(err)=>out.push(json!({"id":id,"name":id,"on":false,"error":err.to_string()}))
             }
         }
@@ -325,6 +359,9 @@ pub fn change(action: &str, id: &str) -> Result<()> {
     let old = Path::new("disabled").join(id);
     let off = Path::new("disabled").join(format!("{id}.off"));
     if action == "delete" {
+        if tor_flag(id).exists() {
+            fs::remove_file(tor_flag(id))?;
+        }
         fs::remove_dir_all(if old.exists() { old } else { path })?;
         if off.exists() {
             fs::remove_file(off)?
@@ -347,8 +384,15 @@ pub fn install(src: Option<PathBuf>, expected: Option<String>, proxy: &str) -> R
     fs::create_dir(&stage)?;
     let id = match src {
         Some(p) if p.is_dir() => {
+            regular_entry(&p)?;
             manifest(&p)?;
-            copy_dir(&p, &stage, &mut (LIMIT * 2))?;
+            copy_dir(
+                &p.canonicalize()?,
+                &stage.canonicalize()?,
+                &mut (LIMIT * 2),
+                &mut 0,
+                0,
+            )?;
             digest(&SHA256, p.to_string_lossy().as_bytes())
                 .as_ref()
                 .iter()
@@ -393,7 +437,38 @@ pub fn install(src: Option<PathBuf>, expected: Option<String>, proxy: &str) -> R
         !Path::new("disabled").join(&id).exists() && !Path::new("extensions").join(&id).exists(),
         "Уже установлено"
     );
+    if tor_flag(&id).exists() {
+        fs::remove_file(tor_flag(&id))?;
+    }
     fs::rename(stage, Path::new("extensions").join(id))?;
+    Ok(())
+}
+#[test]
+fn import_limits() -> Result<()> {
+    let root = std::env::temp_dir().join(format!(
+        "vexel-import-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)?
+            .as_nanos()
+    ));
+    fs::create_dir(&root)?;
+    let src = root.join("source");
+    let dst = root.join("copy");
+    fs::create_dir(&src)?;
+    fs::write(src.join("item"), b"abcd")?;
+    let limited = copy_dir(&src, &dst, &mut 3, &mut 0, 0);
+    let full = copy_dir(&src, &dst, &mut 8, &mut 15000, 0);
+    let nested = copy_dir(&src, &src.join("nested"), &mut 8, &mut 0, 0);
+    let overflow = copy_dir(&src, &dst, &mut 8, &mut 0, 49);
+    let untouched = !dst.join("item").exists();
+    let normal = copy_dir(&src, &dst, &mut 4, &mut 0, 0);
+    let copied = fs::read(dst.join("item"));
+    fs::remove_dir_all(&root)?;
+    assert!(limited.is_err() && full.is_err() && nested.is_err() && overflow.is_err());
+    assert!(untouched);
+    normal?;
+    assert_eq!(copied?, b"abcd");
     Ok(())
 }
 #[test]

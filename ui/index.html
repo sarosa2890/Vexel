@@ -1,12 +1,12 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-src 'none'"><title>Vexel</title><link rel="stylesheet" href="style.css"><script defer src="assets/lucide.min.js"></script><script defer src="app.js"></script></head><body>
-<header><img src="logo.svg" width="25"><div id="tabs"></div><button id="plus" title="Новая вкладка"><i data-lucide="plus"></i></button><div class="space"></div><button id="network" role="switch" aria-checked="false" title="Включить TorNET"><span class="switch"></span>TorNET <span id="state">Выкл</span><b id="country" hidden>—</b></button><button id="rotate" hidden title="Новая цепочка"><i data-lucide="refresh-cw"></i></button></header>
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-src 'none'"><title>Vexel</title><link rel="stylesheet" href="style.css"><script defer src="assets/lucide.min.js"></script><script defer src="library.js"></script><script defer src="performance.js"></script><script defer src="app.js"></script></head><body>
+<header><img src="logo.svg" width="25"><div id="tabs"></div><button id="plus" title="Новая вкладка"><i data-lucide="plus"></i></button><div class="space"></div><button id="taskButton" title="Диспетчер задач (Shift+Esc)"><i data-lucide="activity"></i></button><button id="network" role="switch" aria-checked="false" title="Включить TorNET"><span class="switch"></span>TorNET <span id="state">Выкл</span><b id="country" hidden>—</b></button><button id="rotate" hidden title="Новая цепочка"><i data-lucide="refresh-cw"></i></button></header>
 <nav><button id="back" title="Назад"><i data-lucide="arrow-left"></i></button><button id="forward" title="Вперёд"><i data-lucide="arrow-right"></i></button><button id="reload" title="Обновить"><i data-lucide="rotate-cw"></i></button>
-<form id="bar"><i data-lucide="globe"></i><input id="url" autocomplete="off" placeholder="Поиск или адрес сайта"><button type="button" id="ai" title="Режим ИИ · ПКМ для выбора модели"><i data-lucide="sparkles"></i><span>ИИ</span></button><button type="button" id="engine"></button><button title="Перейти"><i data-lucide="arrow-right"></i></button></form>
-<button id="install" hidden>Установить</button><button id="closePopup" hidden title="Закрыть меню расширения (Esc)" aria-label="Закрыть меню расширения"><i data-lucide="x"></i></button><div id="pins"></div><button id="ext" title="Расширения"><i data-lucide="puzzle"></i></button><button id="settings" title="Настройки TorNET"><i data-lucide="sliders-horizontal"></i></button></nav>
+<form id="bar"><i data-lucide="globe"></i><input id="url" autocomplete="off" placeholder="Поиск или адрес сайта"><button type="button" id="star" title="Добавить закладку (Ctrl+D)"><i data-lucide="star"></i></button><button type="button" id="ai" title="Режим ИИ · ПКМ для выбора модели"><i data-lucide="sparkles"></i><span>ИИ</span></button><button type="button" id="engine"></button><button title="Перейти"><i data-lucide="arrow-right"></i></button></form>
+<button id="install" hidden>Установить</button><button id="closePopup" hidden title="Закрыть меню расширения (Esc)" aria-label="Закрыть меню расширения"><i data-lucide="x"></i></button><div id="pins"></div><button id="libraryButton" title="История и закладки"><i data-lucide="library"></i></button><button id="downloadsButton" title="Загрузки (Ctrl+J)"><i data-lucide="download"></i></button><button id="ext" title="Расширения"><i data-lucide="puzzle"></i></button><button id="settings" title="Настройки TorNET"><i data-lucide="sliders-horizontal"></i></button></nav>
 <main><canvas aria-hidden="true"></canvas><section><div class="brand"><svg class="mark" viewBox="0 0 64 54" aria-label="Логотип Vexel"><path d="M0 0h16l16 29L48 0h16L35 53h-6z"/><path d="M23 0h18l-9 16z"/></svg>VEXEL</div>
 <form id="search"><i data-lucide="search"></i><input id="query" autofocus autocomplete="off" placeholder="Поиск в интернете или адрес сайта"><button class="primary" title="Перейти"><i data-lucide="arrow-up-right"></i></button></form>
 <div class="quick"><button id="ask"><i data-lucide="sparkles"></i>Спросить ИИ</button><button id="bridges"><i data-lucide="waypoints"></i>Мосты Tor</button><button id="shop"><i data-lucide="blocks"></i>Магазин расширений</button></div></section>
-<div id="paused" hidden><i data-lucide="shield"></i><span>Вкладка ждёт подключения TorNET</span></div><footer><span>VEXEL &nbsp; / &nbsp; 0.5.1</span><span id="time"></span></footer></main>
+<div id="paused" hidden><i data-lucide="shield"></i><span>Вкладка ждёт подключения TorNET</span></div><footer><span>VEXEL &nbsp; / &nbsp; 0.8.0</span><span id="time"></span></footer></main>
 <div id="shade"></div><div id="menu"></div>
 <aside id="tor"><small>01 &nbsp; / &nbsp; NETWORK</small><h2>Настройки TorNET</h2><button class="close" title="Закрыть"><i data-lucide="x"></i></button>
 <button id="renew" disabled><i data-lucide="refresh-cw"></i>Новая цепочка</button><p>Запрос действует для новых соединений. IP может остаться прежним.</p><hr>
@@ -25,4 +25,23 @@
 <button id="lite">Установить uBlock Origin Lite</button>
 </div><div id="downloading" hidden>Загрузка и проверка…</div>
 </div></aside>
+<aside id="library" aria-label="Библиотека">
+<div class="ext-head"><h2>Библиотека</h2><button class="close" title="Закрыть"><i data-lucide="x"></i></button></div>
+<div class="shelf"><button id="historyTab" title="Ctrl+H">История</button><button id="bookmarksTab" title="Ctrl+Shift+O">Закладки</button><button id="downloadsTab" title="Ctrl+J">Загрузки</button></div>
+<label class="filter"><i data-lucide="search"></i><input id="filter" type="search" autocomplete="off" placeholder="Поиск"></label>
+<div class="shelfTools"><span id="summary"></span><button id="clearList">Очистить</button></div>
+<div id="entries"></div><p id="libraryHint"></p></aside>
+<div id="tabMenu"></div>
+<aside id="tasks" aria-label="Диспетчер задач">
+<div class="ext-head"><h2>Диспетчер задач</h2><button class="close" title="Закрыть"><i data-lucide="x"></i></button></div>
+<div class="meters"><div>Память процессов<strong id="totalRam">—</strong></div><div>Процессор<strong id="totalCpu">—</strong></div><div>Спят / вкладок<strong id="sleepCount">—</strong></div></div>
+<div class="taskSettings">
+<label>Автосон<select id="delay"><option value="0">Выкл</option><option value="1">Через 1 мин</option><option value="5">Через 5 мин</option><option value="15">Через 15 мин</option><option value="30">Через 30 мин</option><option value="60">Через 1 час</option></select></label>
+<label>Экономия энергии<select id="energy"><option value="auto">От батареи</option><option value="on">Всегда</option><option value="off">Выкл</option></select></label>
+</div>
+<div class="taskBar"><span id="powerState"></span><button id="discardAll" title="Выгрузить спящие вкладки, кроме закреплённых и исключений">Выгрузить спящие</button><button id="napAll"><i data-lucide="moon"></i>Усыпить фоновые</button></div>
+<div class="task labels"><span>Вкладка</span><span>Память</span><span>ЦП</span></div>
+<div id="taskRows"></div>
+<p>Сверху — все процессы Vexel. В строках — процессы страниц текущего режима. Общие PID учитываются в итоге один раз. Щит исключает вкладку из автосна.</p>
+</aside>
 <div id="toast" hidden></div></body></html>

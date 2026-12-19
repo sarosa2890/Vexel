@@ -4,6 +4,7 @@
  const check=(ok,name)=>{if(!ok)throw Error(name);post('pass',{name})}
  const visit=url=>{$('url').value=url;$('bar').requestSubmit()}
  try{
+  economy='off';scene()
   check(!torMode && $('network').ariaChecked==='false','startup direct')
   check(!!document.querySelector('#bar svg') && frame!==0,'home')
   visit('https://example.com/')
@@ -25,6 +26,19 @@
   await wait(()=>probe.title.startsWith('doc-1 ')&&probe.title!==before)
   check(+probe.title.split(' ')[2]===+before.split(' ')[2]+1,'no requests while suspended')
   check(+probe.title.split(' ')[1]<=+before.split(' ')[1]+2,'timer resumes in place')
+  select(1)
+  nap(probe)
+  await wait(()=>probe.asleep||probe.blocked)
+  check(probe.asleep,'sleep before network switch')
+  const frozenTitle=probe.title
+  $('network').click()
+  await sleep(900)
+  $('network').click()
+  await sleep(900)
+  check(probe.asleep&&probe.title===frozenTitle,'sleep persists across network switch')
+  select(probe.id)
+  await wait(()=>probe.title!==frozenTitle)
+  check(probe.title.startsWith('doc-1 '),'resume original tab after network switch')
   select(1)
   $('network').click()
   await wait(()=>ready||offline)

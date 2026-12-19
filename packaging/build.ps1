@@ -42,10 +42,10 @@ Write-Host "Building Windows Setup..."
 if ($LASTEXITCODE) {throw 'NSIS failed'}
 New-Item "$app\portable.flag" -ItemType File | Out-Null
 Write-Host "Building portable ZIP..."
-$zip = "$dist\Vexel-0.5.1-Portable-x64.zip"
+$zip = "$dist\Vexel-0.8.0-Portable-x64.zip"
 if(Test-Path -LiteralPath $zip){Remove-Item -LiteralPath $zip}
 [IO.Compression.ZipFile]::CreateFromDirectory($app,$zip)
-Get-FileHash $zip,"$dist\Vexel-0.5.1-Setup-x64.exe" | ForEach-Object {
+Get-FileHash $zip,"$dist\Vexel-0.8.0-Setup-x64.exe" | ForEach-Object {
     $_.Hash.ToLowerInvariant()+'  '+[IO.Path]::GetFileName($_.Path)
 } | Set-Content "$dist\SHA256SUMS.txt" -Encoding ascii
 Get-ChildItem $dist | Select-Object Name,Length

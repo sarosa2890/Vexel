@@ -99,6 +99,7 @@ pub struct Session {
     profile: ICoreWebView2Profile7,
     ids: HashMap<String, String>,
     pub items: Value,
+    protected: bool,
     mapping: std::path::PathBuf,
 }
 impl Session {
@@ -134,6 +135,7 @@ impl Session {
                 .ok()
                 .and_then(|b| serde_json::from_slice(&b).ok())
                 .unwrap_or_default(),
+            protected,
             mapping,
             items: json!([]),
         };
@@ -147,7 +149,7 @@ impl Session {
         let mut ids = HashMap::new();
         for row in items.as_array_mut().unwrap() {
             let id = row["id"].as_str().unwrap().to_string();
-            let wanted = row["on"] == true;
+            let wanted = row["on"] == true && (!self.protected || row["torAllowed"] == true);
             let path = home.join("extensions").join(&id);
             let result = (|| -> Result<()> {
                 let key = self.ids.get(&id).unwrap_or(&id);
@@ -193,6 +195,15 @@ impl Session {
         self.ids = ids;
         self.items = items;
         Ok(())
+    }
+    #[cfg(feature = "addon-test")]
+    pub fn test_enabled(&self, id: &str) -> Result<bool> {
+        let key = self.ids.get(id).map_or(id, String::as_str);
+        installed(&self.profile)?
+            .get(key)
+            .map(enabled)
+            .transpose()
+            .map(Option::unwrap_or_default)
     }
     pub fn uninstall(&self, id: &str) -> Result<()> {
         if let Some(key) = self.ids.get(id)
