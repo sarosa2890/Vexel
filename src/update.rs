@@ -32,6 +32,7 @@ const FILES: &[&str] = &[
     "licenses/lucide-LICENSE.txt",
     "licenses/lucide-static-LICENSE.txt",
     "licenses/manrope-LICENSE.txt",
+    "licenses/lobe-icons-LICENSE.txt",
     "licenses/rajdhani-LICENSE.txt",
     "Vexel.exe",
 ];

@@ -16,8 +16,16 @@ const draw=()=>{
 }
 const post=(cmd,extra={})=>window.ipc?.postMessage(JSON.stringify({cmd,...extra}))
 const click=(id,fn)=>$(id).onclick=fn
-const engines={'DuckDuckGo':'shield','Google':'globe','Brave Search':'shield-check','Startpage':'compass'}
-const models={'Google AI':'sparkles',ChatGPT:'aperture',Perplexity:'orbit',Claude:'sun'}
+const engines={'DuckDuckGo':'duckduckgo.png','Google':'google.png','Brave Search':'brave.svg','Startpage':'startpage.ico'}
+const models={'Google AI':'gemini.svg',ChatGPT:'openai.svg',Perplexity:'perplexity.svg',Claude:'claude.svg'}
+function providerIcon(file){
+ const img=document.createElement('img')
+ img.className='providerLogo'
+ img.src='assets/providers/'+file
+ img.alt=''
+ img.draggable=false
+ return img
+}
 let engine=Object.hasOwn(engines,localStorage.engine)?localStorage.engine:'DuckDuckGo'
 let model=Object.hasOwn(models,localStorage.model)?localStorage.model:'ChatGPT'
 let ai=false,active=1,seq=1,tabs=[{id:1}],timer
@@ -105,7 +113,13 @@ function switchNetwork(notify=true){
  if(!current().url)$('query').focus()
 }
 function modes(){
- $('engine').innerHTML=icon(engines[engine])+engine+icon('chevron-down')
+ $('engine').innerHTML=icon('chevron-down')
+ $('engine').prepend(providerIcon(engines[engine]),engine)
+ $('engine').setAttribute('aria-label','Поисковая система · '+engine)
+ $('ai').firstElementChild.remove()
+ if(ai)$('ai').prepend(providerIcon(models[model]))
+ else $('ai').insertAdjacentHTML('afterbegin',icon('sparkles'))
+ $('ai').setAttribute('aria-label',ai?'Режим ИИ · '+model:'Включить режим ИИ')
  $('ai').classList.toggle('on',ai)
  $('ai').querySelector('span').textContent=ai?model:'ИИ'
  $('query').placeholder=ai?'Спросить '+model:'Поиск в интернете или адрес сайта'
@@ -123,7 +137,7 @@ function panel(id){
 function menu(isAI){
  const m=$('menu');m.innerHTML='<small>'+(isAI?'МОДЕЛЬ ИИ':'ПОИСКОВАЯ СИСТЕМА')+'</small>'
  for(const [name,symbol] of Object.entries(isAI?models:engines)){
-  const b=document.createElement('button');b.innerHTML=icon(symbol)+name
+  const b=document.createElement('button');b.append(providerIcon(symbol),name)
   if(name===(isAI?model:engine))b.className='on'
   b.onclick=()=>{if(isAI)model=localStorage.model=name;else engine=localStorage.engine=name
    ai=isAI;closePanels();modes();$('url').focus();$('url').select()}

@@ -7,6 +7,13 @@
  }}
  try{
   await wait(()=>$('buildInfo').textContent.includes('Windows x64'))
+  for(const aiMenu of [false,true]){
+   menu(aiMenu)
+   const logos=[...$('menu').querySelectorAll('img.providerLogo')]
+   await Promise.all(logos.map(img=>img.decode()))
+   check(logos.length===4&&logos.every(img=>img.naturalWidth>0),aiMenu?'AI logos':'search logos')
+   closePanels()
+  }
   $('updateButton').click()
   check($('updates').classList.contains('open')&&$('autoUpdate').checked,'update controls')
   $('autoUpdate').click()

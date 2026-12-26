@@ -292,6 +292,42 @@ fn run() -> Result<()> {
                     "text/html; charset=utf-8",
                     include_bytes!("../ui/index.html"),
                 ),
+                "/assets/providers/duckduckgo.png" => (
+                    "image/png",
+                    include_bytes!("../ui/assets/providers/duckduckgo.png"),
+                ),
+                "/assets/providers/google.png" => (
+                    "image/png",
+                    include_bytes!("../ui/assets/providers/google.png"),
+                ),
+                "/assets/providers/brave.svg" => (
+                    "image/svg+xml",
+                    include_bytes!("../ui/assets/providers/brave.svg"),
+                ),
+                "/assets/providers/startpage.ico" => (
+                    "image/x-icon",
+                    include_bytes!("../ui/assets/providers/startpage.ico"),
+                ),
+                "/assets/providers/gemini.svg" => (
+                    "image/svg+xml",
+                    include_bytes!("../ui/assets/providers/gemini.svg"),
+                ),
+                "/assets/providers/openai.svg" => (
+                    "image/svg+xml",
+                    include_bytes!("../ui/assets/providers/openai.svg"),
+                ),
+                "/assets/providers/perplexity.svg" => (
+                    "image/svg+xml",
+                    include_bytes!("../ui/assets/providers/perplexity.svg"),
+                ),
+                "/assets/providers/claude.svg" => (
+                    "image/svg+xml",
+                    include_bytes!("../ui/assets/providers/claude.svg"),
+                ),
+                "/assets/lobe-icons-LICENSE.txt" => (
+                    "text/plain",
+                    include_bytes!("../ui/assets/lobe-icons-LICENSE.txt"),
+                ),
                 "/logo.svg" => ("image/svg+xml", include_bytes!("../ui/logo.svg")),
                 "/appearance.css" => ("text/css", include_bytes!("../ui/appearance.css")),
                 "/appearance.js" => ("text/javascript", include_bytes!("../ui/appearance.js")),

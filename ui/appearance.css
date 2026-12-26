@@ -99,3 +99,10 @@ body:has(#appearance.open) :is(#paused,#customize){display:none}
 #updateStatus{overflow-wrap:anywhere}
 #autoUpdate{flex:none;width:18px;height:18px}
 #updateButton.available{color:var(--a);background:var(--raised)}
+
+.providerLogo{width:17px;height:17px;flex:none;object-fit:contain;pointer-events:none}
+#menu .providerLogo{width:19px;height:19px}
+#menu button{gap:11px}
+:root:not(.light) .providerLogo[src$="/openai.svg"]{filter:invert(1)}
+.light .providerLogo[src$="/perplexity.svg"]{filter:brightness(.7)}
+.providerLogo[src$="/startpage.ico"]{border-radius:50%}

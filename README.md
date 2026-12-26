@@ -1,6 +1,10 @@
-# Vexel 1.0.0
+# Vexel 1.0.1
 
 Vexel — экспериментальный браузер для Windows x64 на Rust, Tao, Wry и WebView2. В нём есть анимированная стартовая страница, поиск через несколько сервисов, меню расширений и отдельные вкладки для TorNET.
+
+## Значки сервисов в 1.0.1
+
+Меню поиска и ИИ используют встроенные логотипы. При выборе сервиса значок меняется и в адресной строке. Источники изображений — [DuckDuckGo](https://duckduckgo.com/assets/icons/meta/DDG-icon_256x256.png), [Google](https://www.google.com/images/branding/googleg/2x/googleg_standard_color_128dp.png), [Brave](https://brave.com/static-assets/images/brave-logo-sans-text.svg), [Startpage](https://www.startpage.com/favicon.ico) и [Lobe Icons](https://icons.lobehub.com/) (Gemini, OpenAI, Perplexity и Claude, MIT). Товарные знаки принадлежат владельцам сервисов.
 
 ## Обновления в 1.0.0
 
@@ -28,16 +32,16 @@ Vexel — экспериментальный браузер для Windows x64 �
 
 При разработке изучили [настройки Vivaldi](https://help.vivaldi.com/desktop/appearance-customization/browser-themes/), [HUD Atlas](https://territorystudio.com/project/atlas/) и [ночные карты NASA](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/). Пейзажи рисует код Vexel. В интерфейсе используются [Manrope](https://fontsource.org/fonts/manrope) с кириллицей и [значки Lucide](https://lucide.dev/license). Лицензии входят в обе сборки.
 
-## Опубликованная версия 1.0.0 для Windows x64
+## Опубликованная версия 1.0.1 для Windows x64
 
 Откройте диспетчер задач по Shift+Esc. Для обновления Portable закройте браузер и распакуйте архив в прежнюю папку, сохранив каталог `Data`.
 
 | Версия | Как запустить | Где хранится профиль |
 | --- | --- | --- |
-| [Portable ZIP](https://github.com/sarosa2890/Vexel/releases/download/v1.0.0/Vexel-1.0.0-Portable-x64.zip) | Распакуйте архив целиком и откройте `Vexel.exe` | `Data` рядом с программой |
-| [Setup EXE](https://github.com/sarosa2890/Vexel/releases/download/v1.0.0/Vexel-1.0.0-Setup-x64.exe) | Установите для текущего пользователя | `%LOCALAPPDATA%\Vexel` |
+| [Portable ZIP](https://github.com/sarosa2890/Vexel/releases/download/v1.0.1/Vexel-1.0.1-Portable-x64.zip) | Распакуйте архив целиком и откройте `Vexel.exe` | `Data` рядом с программой |
+| [Setup EXE](https://github.com/sarosa2890/Vexel/releases/download/v1.0.1/Vexel-1.0.1-Setup-x64.exe) | Установите для текущего пользователя | `%LOCALAPPDATA%\Vexel` |
 
-Для обеих версий нужен [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Шрифты и иконки встроены в приложение. Оставьте папку `bin` рядом с `Vexel.exe` для работы TorNET. На [странице релиза](https://github.com/sarosa2890/Vexel/releases/tag/v1.0.0) доступны контрольные суммы SHA-256.
+Для обеих версий нужен [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Шрифты и иконки встроены в приложение. Оставьте папку `bin` рядом с `Vexel.exe` для работы TorNET. На [странице релиза](https://github.com/sarosa2890/Vexel/releases/tag/v1.0.1) доступны контрольные суммы SHA-256.
 
 ## Вкладки и библиотека в 0.7.0
 
